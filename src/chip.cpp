@@ -1069,9 +1069,9 @@ sanafe::TimestepHandle sanafe::SpikingChip::sim_hw_timestep(
     Timestep &ts_data = ts.get(); // Get reference to timestep data
     ts_data.set_cores(core_count);
     sim_reset_measurements();
-    auto setup_end_tm = std::chrono::steady_clock::now();
+    sim_timings.setup_end_tm = std::chrono::steady_clock::now();
 
-    sim_timings.neuron_processing_start_tm = setup_end_tm;
+    sim_timings.neuron_processing_start_tm = sim_timings.setup_end_tm;
     process_neurons(ts_data);
     sim_timings.neuron_processing_end_tm = std::chrono::steady_clock::now();
 
