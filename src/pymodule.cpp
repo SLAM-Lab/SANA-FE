@@ -1047,6 +1047,7 @@ PYBIND11_MODULE(sanafecpp, m)
                     pybind11::arg("use_netlist_format") = false)
             .def_property_readonly(
                     "groups",
+                    // cppcheck-suppress constParameterReference
                     [](sanafe::SpikingNetwork &self)
                             -> std::map<std::string, sanafe::NeuronGroup> & {
                         return self.groups;
@@ -1217,6 +1218,7 @@ PYBIND11_MODULE(sanafecpp, m)
                     });
     pybind11::class_<PyNeuronRefIterator>(m, "NeuronRefIterator")
             .def("__iter__",
+                    // cppcheck-suppress constParameterReference
                     [](PyNeuronRefIterator &it) -> PyNeuronRefIterator & {
                         return it;
                     })
@@ -1357,6 +1359,7 @@ PYBIND11_MODULE(sanafecpp, m)
             m, "SpikingChip", docstrings::spiking_chip_doc)
             .def_property(
                     "mapped_neuron_groups",
+                    // cppcheck-suppress constParameterReference
                     [](sanafe::SpikingChip &self)
                             -> std::map<std::string,
                                     std::vector<std::reference_wrapper<
