@@ -1014,8 +1014,8 @@ void sanafe::SpikingChip::forced_updates(const Timestep &ts)
                 sanafe::PipelineResult result =
                         n.dendrite_hw->update(n.mapped_dendrite_hw_address,
                                 std::nullopt, std::nullopt, ts.timestep);
-                if ((core.pipeline_config.buffer_position ==
-                            buffer_before_soma_unit))
+                if (core.pipeline_config.buffer_position ==
+                        buffer_before_soma_unit)
                 {
                     core.timestep_buffer.at(n.mapped_offset_within_core)
                             .current = result.current;
