@@ -42,7 +42,7 @@ def plot_potential(
     df = potentials_to_dataframe(source, neuron_ids=neuron_ids)
 
     if time_range is not None:
-        df = df.iloc[time_range[0]:time_range[1]]
+        df = df[(df.index >= time_range[0]) & (df.index < time_range[1])]
 
     _, n_neurons = df.shape
     timesteps = np.asarray(df.index)
@@ -110,7 +110,7 @@ def plot_potential_lines(
     df = potentials_to_dataframe(source, neuron_ids=neuron_ids)
 
     if time_range is not None:
-        df = df.iloc[time_range[0]:time_range[1]]
+        df = df[(df.index >= time_range[0]) & (df.index < time_range[1])]
 
     n_neurons = df.shape[1]
     if colors is None:
