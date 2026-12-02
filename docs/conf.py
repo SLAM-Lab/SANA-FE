@@ -1,6 +1,6 @@
 project = 'SANA-FE'
 author = 'James Boyle'
-release = '2.2.11'
+release = '2.2.12'
 
 extensions = [
     'sphinx.ext.autodoc',
