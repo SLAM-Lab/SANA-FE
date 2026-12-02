@@ -253,8 +253,13 @@ class sanafe_Backend(Backend):
         for n in spikes_out_df["neuron"]:
             brick_tag, offset_str = n.split('.')
             offset = int(offset_str)
-            # Get the Fugu node name
-            brick = self.brick_groups[brick_tag]
+            # Get the Fugu node name (group_name may be the human-readable brick name)
+            brick = self.brick_groups.get(brick_tag)
+            if brick is None:
+                brick = next(
+                    v for k, v in self.brick_groups.items()
+                    if self.fugu_circuit.nodes.get(k, {}).get("name") == brick_tag
+                )
             fugu_name = brick[offset]
             # Map neuron ID to number
             neuron_numbers.append(self.fugu_name_to_neuron_number[fugu_name])

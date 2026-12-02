@@ -213,6 +213,8 @@ class Conv2D(Layer):
 
         if pad_width < 0 or pad_height < 0:
             raise ValueError("Padding values cannot be negative")
+        if pad_width > 0 or pad_height > 0:
+            raise NotImplementedError("Non-zero Conv2D padding is not yet supported by the C++ kernel")
 
         (kernel_width, kernel_height, filter_channels, filter_count) = weights.shape
 
