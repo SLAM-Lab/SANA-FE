@@ -4,7 +4,7 @@
 #
 # Run the following from the repository root:
 #   docker compose -f docker/sana-fe-ci/compose.yml run --build --rm ci
-FROM ubuntu:24.04
+FROM ubuntu:26.04
 
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     ca-certificates git make cmake gcc g++ clang libomp-dev \
