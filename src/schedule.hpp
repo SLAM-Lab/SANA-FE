@@ -147,7 +147,8 @@ struct CompareTimesteps
 
 struct Scheduler
 {
-    std::vector<std::thread> scheduler_threads;
+    // Declare queues before worker threads so threads are stopped/destroyed
+    //  while the queues and their condition variables are still alive
     std::atomic<bool> should_stop{false};
     ThreadSafePriorityQueue<TimestepHandle, std::vector<TimestepHandle>,
             CompareTimesteps>
@@ -156,14 +157,34 @@ struct Scheduler
             CompareTimesteps>
             timesteps_to_write;
     std::shared_ptr<BookSimConfig> booksim_config;
+    std::vector<std::thread> scheduler_threads;
 
     TimingModel timing_model{timing_model_detailed};
-    size_t noc_width_in_tiles;
-    size_t noc_height_in_tiles;
-    size_t buffer_size;
-    size_t core_count;
-    size_t max_cores_per_tile;
-    double timestep_sync_delay;
+    size_t noc_width_in_tiles{0UL};
+    size_t noc_height_in_tiles{0UL};
+    size_t buffer_size{1UL};
+    size_t core_count{0UL};
+    size_t max_cores_per_tile{0UL};
+    double timestep_sync_delay{0.0};
+
+    Scheduler() = default;
+    ~Scheduler()
+    {
+        should_stop = true;
+        timesteps_to_schedule.set_terminate();
+        timesteps_to_write.set_terminate();
+        for (auto &thread : scheduler_threads)
+        {
+            if (thread.joinable())
+            {
+                thread.join();
+            }
+        }
+    }
+    Scheduler(const Scheduler &) = delete;
+    Scheduler &operator=(const Scheduler &) = delete;
+    Scheduler(Scheduler &&) = delete;
+    Scheduler &operator=(Scheduler &&) = delete;
 };
 
 // NocInfo is used by the scheduler to track the high-level state of the NoC
