@@ -104,7 +104,9 @@ def plot_energy(
         unit = "%"
 
     if colors is None:
-        palette = style.energy_colors if len(components) <= len(style.energy_colors) else DEFAULT_COLORS
+        palette = DEFAULT_COLORS
+        if len(components) <= len(style.energy_colors):
+            palette = style.energy_colors
         colors = [palette[i % len(palette)] for i in range(len(components))]
     if component_labels is None:
         if list(components) == _ENERGY_COLUMNS:
