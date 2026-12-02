@@ -114,7 +114,7 @@ public:
     }
 
     sanafe::PipelineResult update(const size_t /*neuron_address*/,
-            const std::optional<double> /*current_in*/,
+            const std::optional<double> current_in,
             const long int /*timestep*/) override
     {
         sanafe::NeuronStatus status = sanafe::idle;
@@ -123,8 +123,10 @@ public:
         //  integate inputs and apply any potential leak
         TRACE1(MODELS, "Updating potential, before:%f\n", V);
 
-        alpha_n = (0.01 * (V + 55)) / (1 - exp(-0.1 * (V + 55)));
-        alpha_m = (0.1 * (V + 40)) / (1 - exp(-0.1 * (V + 40)));
+        const double d_n = V + 55.0;
+        alpha_n = (std::fabs(d_n) < 1e-7) ? 0.1 : (0.01 * d_n) / (1.0 - exp(-0.1 * d_n));
+        const double d_m = V + 40.0;
+        alpha_m = (std::fabs(d_m) < 1e-7) ? 1.0 : (0.1 * d_m) / (1.0 - exp(-0.1 * d_m));
         alpha_h = 0.07 * exp(-0.05 * (V + 65));
 
         beta_n = 0.125 * exp(-0.01125 * (V + 55));
@@ -141,8 +143,9 @@ public:
 
         denominator = g_L + g_K * (pow(n, 4)) + g_Na * (pow(m, 3) * h);
         tau_V = C_m / denominator;
+        const double total_I = I + current_in.value_or(0.0);
         Vinf = ((g_L) *V_L + g_K * (pow(n, 4)) * V_K +
-                       g_Na * (pow(m, 3)) * h * V_Na + I) /
+                       g_Na * (pow(m, 3)) * h * V_Na + total_I) /
                 denominator;
 
         // update main parameters
