@@ -336,9 +336,10 @@ public:
 
 private:
     std::vector<TrueNorthNeuron> neurons{truenorth_max_neurons};
+    std::mt19937 rng{1};
 
     static void truenorth_leak(TrueNorthNeuron &n);
-    static bool truenorth_threshold_and_reset(TrueNorthNeuron &n);
+    bool truenorth_threshold_and_reset(TrueNorthNeuron &n);
 };
 
 class InputModel : public SomaUnit
