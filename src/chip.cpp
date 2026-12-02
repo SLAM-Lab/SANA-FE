@@ -986,29 +986,23 @@ void sanafe::SpikingChip::forced_updates(const Timestep &ts)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
         Core &core = core_list.at(idx);
+        for (MappedConnection *con_ptr : core.connections_in)
+        {
+            MappedConnection &con = *con_ptr;
+            if (con.synapse_hw->update_every_timestep)
+            {
+                PipelineResult result = con.synapse_hw->update(
+                        con.mapped_synapse_hw_address, false, ts.timestep);
+                if (result.energy.has_value())
+                {
+                    con.synapse_hw->energy += result.energy.value();
+                }
+                // Latency is not considered; as it isn't within
+                //  either neuron processing or message processing
+            }
+        }
         for (MappedNeuron &n : core.neurons)
         {
-            // We cache whether to update one or more synapse units for each
-            //  neuron, to avoid costly iterations over all connections every
-            //  time-step
-            if (n.check_for_synapse_updates_every_timestep)
-            {
-                for (MappedConnection &con : n.connections_out)
-                {
-                    if (con.synapse_hw->update_every_timestep)
-                    {
-                        PipelineResult result = con.synapse_hw->update(
-                                con.mapped_synapse_hw_address, false,
-                                ts.timestep);
-                        if (result.energy.has_value())
-                        {
-                            con.synapse_hw->energy += result.energy.value();
-                        }
-                        // Latency is not considered; as it isn't within
-                        //  either neuron processing or message processing
-                    }
-                }
-            }
             if (n.dendrite_hw->update_every_timestep)
             {
                 sanafe::PipelineResult result =
