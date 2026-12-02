@@ -321,9 +321,10 @@ void sanafe::MultiTapModel1D::set_attribute_neuron(const size_t /*address*/,
         if (time_constants.size() > n_taps)
         {
             // Extend the other defined constants
-            tap_voltages.resize(n_taps);
-            next_voltages.resize(n_taps);
-            space_constants.resize(n_taps - 1);
+            const size_t new_taps = time_constants.size();
+            tap_voltages.resize(new_taps);
+            next_voltages.resize(new_taps);
+            space_constants.resize(new_taps - 1);
         }
     }
     else if (attribute_name == "space_constants")
@@ -337,16 +338,17 @@ void sanafe::MultiTapModel1D::set_attribute_neuron(const size_t /*address*/,
         if (space_constants.size() < (n_taps - 1))
         {
             const std::string error = "Expected " + std::to_string(n_taps - 1) +
-                    " but received " + std::to_string(time_constants.size()) +
-                    "space constants.";
+                    " but received " + std::to_string(space_constants.size()) +
+                    " space constants.";
             throw std::invalid_argument(error);
         }
         if (space_constants.size() > (n_taps - 1))
         {
             // Extend the other defined constants
-            tap_voltages.resize(n_taps);
-            next_voltages.resize(n_taps);
-            time_constants.resize(n_taps);
+            const size_t new_taps = space_constants.size() + 1;
+            tap_voltages.resize(new_taps);
+            next_voltages.resize(new_taps);
+            time_constants.resize(new_taps);
         }
     }
     else

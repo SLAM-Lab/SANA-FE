@@ -355,7 +355,10 @@ public:
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) override;
     PipelineResult update(size_t neuron_address, std::optional<double> current_in, long int simulation_time) override;
-    void reset() override { send_spike = false;
+    void reset() override
+    {
+        send_spike = false;
+        curr_spike = 0UL;
     }
     static inline const std::unordered_map<std::string, std::string> input_attributes{
         {"rate", "(float) Rate-based input encoding."},
