@@ -106,7 +106,6 @@ std::string sanafe::Core::print_hw_not_found(const std::string &hw_name,
 sanafe::PipelineUnit *sanafe::Core::get_hw(const std::string &hw_name,
         const bool is_synapse, const bool is_dendrite, const bool is_soma)
 {
-    PipelineUnit *hw_unit{nullptr};
     const bool choose_first_available_by_default = (hw_name.empty());
 
     // Collect the names of all units that implement the requested pipieline
@@ -114,7 +113,6 @@ sanafe::PipelineUnit *sanafe::Core::get_hw(const std::string &hw_name,
     //  the lookup fails
     std::vector<std::string> hw_candidates;
 
-    bool hw_found{false};
     for (auto &hw : pipeline_hw)
     {
         if ((is_synapse && !hw->implements_synapse) ||
@@ -127,21 +125,14 @@ sanafe::PipelineUnit *sanafe::Core::get_hw(const std::string &hw_name,
         hw_candidates.push_back(hw->name);
         if (choose_first_available_by_default || (hw_name == hw->name))
         {
-            hw_unit = hw.get();
-            hw_found = true;
-            break;
+            return hw.get();
         }
     }
 
-    if (!hw_found)
-    {
-        const std::string error = print_hw_not_found(
-                hw_name, hw_candidates, is_synapse, is_dendrite, is_soma);
-        INFO("Error: %s\n", error.c_str());
-        throw HardwareMappingError(error);
-    }
-
-    return hw_unit;
+    const std::string error = print_hw_not_found(
+            hw_name, hw_candidates, is_synapse, is_dendrite, is_soma);
+    INFO("Error: %s\n", error.c_str());
+    throw HardwareMappingError(error);
 }
 
 sanafe::PipelineUnit *sanafe::Core::get_synapse_hw(
@@ -192,7 +183,8 @@ void sanafe::Core::map_neuron(
         INFO("Error: No axon out units defined for cid:%zu\n", id);
         throw std::runtime_error("Error: No axon out units defined");
     }
-    AxonOutUnit *mapped_axon_out = axon_out_hw.data();
+    // NOLINTNEXTLINE(misc-const-correctness)
+    AxonOutUnit *const mapped_axon_out = axon_out_hw.data();
 
     // Map the neuron to the core and its h/w units
     const size_t neuron_offset_within_core = neurons.size();

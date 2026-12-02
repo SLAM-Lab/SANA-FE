@@ -5,8 +5,6 @@
 // arch.cpp
 #include <algorithm>
 #include <cassert>
-#include <cctype>
-#include <cmath>
 #include <cstdlib>
 #include <filesystem> // For std::filesystem::path
 #include <fstream>

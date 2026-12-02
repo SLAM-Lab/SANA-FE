@@ -4,9 +4,6 @@
 //  No. DE-NA0003525 with the U.S. Department of Energy.
 // main.cpp - Command line interface
 // Performance simulation of neuromorphic architectures
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <filesystem> // For std::filesystem::path
 #include <stdexcept>
 #include <string>

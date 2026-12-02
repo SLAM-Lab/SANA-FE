@@ -878,7 +878,6 @@ size_t sanafe::field_to_int(const std::string_view &field)
     // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     auto [ptr, error_code] =
             std::from_chars(field.data(), field.data() + field.size(), val);
-    // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     if (error_code != std::errc() || ptr != field.data() + field.size())
     {
         const std::string error_str =
@@ -886,6 +885,7 @@ size_t sanafe::field_to_int(const std::string_view &field)
                 std::string(field);
         throw std::runtime_error(error_str);
     }
+    // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
 
     return val;
 }

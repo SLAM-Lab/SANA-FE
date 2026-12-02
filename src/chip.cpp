@@ -175,7 +175,7 @@ void sanafe::SpikingChip::clear_hw()
                 hw->neuron_count = 0;
                 hw->connection_count = 0;
                 hw->is_used = false;
-                hw->reset();
+                (*hw).reset();
             }
         }
     }
@@ -587,7 +587,7 @@ void sanafe::SpikingChip::reset()
 
             for (auto &hw : core.pipeline_hw)
             {
-                hw->reset();
+                (*hw).reset();
             }
         }
     }

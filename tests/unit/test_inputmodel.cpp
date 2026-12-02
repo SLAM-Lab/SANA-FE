@@ -51,12 +51,12 @@ TEST_F(TestInputModel, NoSpikeWhenSpikeValueZero)
 
 TEST_F(TestInputModel, ResetClearsState)
 {
-    model.set_attribute_neuron(0, "spikes", make_attr_spike_vector({true}));
-    model.update(0UL, std::nullopt, 1L); // consume the spike
+    model.set_attribute_neuron(0, "spikes", make_attr_spike_vector({true, false}));
+    EXPECT_EQ(model.update(0UL, std::nullopt, 1L).status, sanafe::fired);
+    EXPECT_EQ(model.update(0UL, std::nullopt, 2L).status, sanafe::idle);
 
     model.reset();
-    auto result = model.update(0UL, std::nullopt, 1L);
-    EXPECT_EQ(result.status, sanafe::idle);
+    EXPECT_EQ(model.update(0UL, std::nullopt, 1L).status, sanafe::fired);
 }
 
 TEST_F(TestInputModel, ExternalCurrentThrows)
