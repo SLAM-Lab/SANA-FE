@@ -198,7 +198,8 @@ void sanafe::netlist_read_network_entry(
 
     if (fields.size() < 2)
     {
-        INFO("Error: fields < 2 (%zu)", fields.size());
+        INFO("Error: Line %d: fields < 2 (%zu)\n", line_number, fields.size());
+        throw std::invalid_argument("Insufficient fields in netlist entry");
     }
 
     if (entry_type == 'g')
@@ -312,7 +313,7 @@ sanafe::netlist_parse_attribute_value(std::string value_str)
     }
 
     bool decoded_bool = false;
-    if ((bool_ss >> decoded_bool) && bool_ss.eof())
+    if ((bool_ss >> std::boolalpha >> decoded_bool) && bool_ss.eof())
     {
         TRACE1(DESCRIPTION, "Parsed bool: %d.\n", decoded_bool);
         return decoded_bool;
@@ -451,6 +452,11 @@ void sanafe::netlist_read_group(const std::vector<std::string_view> &fields,
     {
         neuron_config.log_potential = static_cast<bool>(attributes["log_v"]);
     }
+    if (attributes.find("log_potential") != attributes.end())
+    {
+        neuron_config.log_potential =
+                static_cast<bool>(attributes["log_potential"]);
+    }
 
     // Now that we parsed simulator specific attributes, remove these parsed
     //  attributes and assign any remaining attributes to the model. These are
@@ -459,6 +465,7 @@ void sanafe::netlist_read_group(const std::vector<std::string_view> &fields,
     {
         attributes.erase(key);
     }
+    attributes.erase("synapse_hw_name");
     neuron_config.model_attributes = attributes;
 
     TRACE1(DESCRIPTION, "Creating neuron group:%s with count:%zu\n",
@@ -490,7 +497,6 @@ void sanafe::netlist_read_neuron(const std::vector<std::string_view> &fields,
     const auto attribute_fields =
             std::vector<std::string_view>(fields.begin() + 2, fields.end());
     auto attributes = netlist_parse_attributes(attribute_fields, line_number);
-    neuron_config.model_attributes = attributes;
     if (attributes.find("synapse_hw_name") != attributes.end())
     {
         neuron_config.default_synapse_hw_name =
@@ -514,6 +520,17 @@ void sanafe::netlist_read_neuron(const std::vector<std::string_view> &fields,
     {
         neuron_config.log_potential = static_cast<bool>(attributes["log_v"]);
     }
+    if (attributes.find("log_potential") != attributes.end())
+    {
+        neuron_config.log_potential =
+                static_cast<bool>(attributes["log_potential"]);
+    }
+    for (const auto &key : reserved_neuron_attributes)
+    {
+        attributes.erase(key);
+    }
+    attributes.erase("synapse_hw_name");
+    neuron_config.model_attributes = attributes;
 
     Neuron &neuron = group.neurons.at(neuron_id);
     neuron.set_attributes(neuron_config);
@@ -861,7 +878,7 @@ size_t sanafe::field_to_int(const std::string_view &field)
     auto [ptr, error_code] =
             std::from_chars(field.data(), field.data() + field.size(), val);
     // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-    if (error_code != std::errc())
+    if (error_code != std::errc() || ptr != field.data() + field.size())
     {
         const std::string error_str =
                 "Error: Couldn't parse integer val for field:" +
