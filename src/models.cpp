@@ -33,8 +33,11 @@ sanafe::PipelineResult sanafe::CurrentBasedSynapseModel::update(
     PipelineResult output;
     if (read)
     {
-        TRACE1(MODELS, "w:%lf\n", weights[synapse_address]);
-        output.current = weights.at(synapse_address);
+        const double weight = (synapse_address < weights.size()) ?
+                weights.at(synapse_address) :
+                0.0;
+        TRACE1(MODELS, "w:%lf\n", weight);
+        output.current = weight;
     }
     else
     {
@@ -290,13 +293,13 @@ void sanafe::AccumulatorWithDelayModel::set_attribute_edge(
     if ((attribute_name == "delay") || (attribute_name == "d"))
     {
         const int delay = static_cast<int>(param);
-        if ((static_cast<size_t>(delay) - 1) > max_delay)
-        {
-            throw std::runtime_error("Error: delay > max delay\n");
-        }
-        if (static_cast<size_t>(delay) < 1)
+        if (delay < 1)
         {
             throw std::runtime_error("Error: delay < 1\n");
+        }
+        if ((static_cast<size_t>(delay) - 1UL) > max_delay)
+        {
+            throw std::runtime_error("Error: delay > max delay\n");
         }
         delays.at(synapse_address) = static_cast<size_t>(delay);
     }
@@ -449,9 +452,10 @@ void sanafe::MultiTapModel1D::set_attribute_neuron(const size_t /*address*/,
         if (time_constants.size() > n_taps)
         {
             // Extend the other defined constants
-            tap_voltages.resize(n_taps);
-            next_voltages.resize(n_taps);
-            space_constants.resize(n_taps - 1);
+            const size_t new_taps = time_constants.size();
+            tap_voltages.resize(new_taps);
+            next_voltages.resize(new_taps);
+            space_constants.resize(new_taps - 1);
         }
     }
     else if (attribute_name == "space_constants")
@@ -465,16 +469,17 @@ void sanafe::MultiTapModel1D::set_attribute_neuron(const size_t /*address*/,
         if (space_constants.size() < (n_taps - 1))
         {
             const std::string error = "Expected " + std::to_string(n_taps - 1) +
-                    " but received " + std::to_string(time_constants.size()) +
-                    "space constants.";
+                    " but received " + std::to_string(space_constants.size()) +
+                    " space constants.";
             throw std::invalid_argument(error);
         }
         if (space_constants.size() > (n_taps - 1))
         {
             // Extend the other defined constants
-            tap_voltages.resize(n_taps);
-            next_voltages.resize(n_taps);
-            time_constants.resize(n_taps);
+            const size_t new_taps = space_constants.size() + 1;
+            tap_voltages.resize(new_taps);
+            next_voltages.resize(new_taps);
+            time_constants.resize(new_taps);
         }
     }
     else
@@ -532,6 +537,10 @@ void sanafe::LoihiLifModel::set_attribute_hw(
 void sanafe::LoihiLifModel::set_attribute_neuron(const size_t neuron_address,
         const std::string &attribute_name, const ModelAttribute &param)
 {
+    if (neuron_address >= compartments.size())
+    {
+        compartments.resize(neuron_address + 1UL);
+    }
     LoihiCompartment &cx = compartments.at(neuron_address);
 
     // TODO: HACK for some of these attributes, ensure they are not 0 < x < 1 as they will be
@@ -629,6 +638,10 @@ bool sanafe::LoihiLifModel::loihi_threshold_and_reset(LoihiCompartment &cx)
         {
             cx.potential -= cx.threshold;
         }
+        else if (cx.reset_mode == sanafe::neuron_reset_saturate)
+        {
+            cx.potential = cx.threshold;
+        }
         TRACE1(MODELS, "Neuron fired.\n");
         // Set the refractory period countdown which decrements every timestep,
         //  when this gets to zero, the neuron can spike again
@@ -655,11 +668,9 @@ bool sanafe::LoihiLifModel::loihi_threshold_and_reset(LoihiCompartment &cx)
     return fired;
 }
 
-sanafe::PipelineResult sanafe::LoihiLifModel::update(
-        const size_t neuron_address, const std::optional<double> current_in,
-        const long int simulation_time)
+void sanafe::LoihiLifModel::check_timestep(
+        const LoihiCompartment &cx, const long int simulation_time)
 {
-    LoihiCompartment &cx = compartments.at(neuron_address);
     if (cx.timesteps_simulated == simulation_time)
     {
         throw std::runtime_error(
@@ -670,6 +681,14 @@ sanafe::PipelineResult sanafe::LoihiLifModel::update(
     {
         throw std::runtime_error("This model must update every time-step.\n");
     }
+}
+
+sanafe::PipelineResult sanafe::LoihiLifModel::update(
+        const size_t neuron_address, const std::optional<double> current_in,
+        const long int simulation_time)
+{
+    LoihiCompartment &cx = compartments.at(neuron_address);
+    check_timestep(cx, simulation_time);
 
     // Calculate the change in potential since the last update e.g.
     //  integate inputs and apply any potential leak
@@ -720,7 +739,10 @@ sanafe::PipelineResult sanafe::LoihiLifModel::update(
 
     // Manage timestep counters
     ++(cx.timesteps_simulated);
-    cx.refractory_count = std::max(0, cx.refractory_count - 1);
+    if (state != sanafe::fired)
+    {
+        cx.refractory_count = std::max(0, cx.refractory_count - 1);
+    }
 
     PipelineResult output{};
     output.status = state;
@@ -915,7 +937,8 @@ bool sanafe::TrueNorthModel::truenorth_threshold_and_reset(TrueNorthNeuron &n)
         //  Checkers will complain this function is not very 'random'
         //  but here we care about emulating hardware behavior over randomness.
         // NOLINTNEXTLINE(cert-msc30-c, cert-msc50-cpp, misc-predictable-rand)
-        const unsigned int r = std::rand() & n.random_range_mask;
+        const unsigned int r = static_cast<unsigned int>(rng()) &
+                n.random_range_mask;
         v += static_cast<double>(r);
     }
     TRACE2(MODELS, "v:%lf +vth:%lf mode:%d -vth:%lf mode:%d\n", v, n.threshold,
@@ -945,7 +968,7 @@ bool sanafe::TrueNorthModel::truenorth_threshold_and_reset(TrueNorthNeuron &n)
         }
         else if (n.reverse_reset_mode == neuron_reset_soft)
         {
-            n.potential += n.reverse_threshold;
+            n.potential -= n.reverse_threshold;
         }
         else if (n.reverse_reset_mode == neuron_reset_saturate)
         {

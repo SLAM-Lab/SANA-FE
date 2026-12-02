@@ -129,6 +129,7 @@ public:
             terminated_ = true;
         }
         cv_.notify_all();
+        empty_cv_.notify_all();
     }
 
 private:
@@ -170,11 +171,12 @@ private:
 
 struct Scheduler
 {
-    std::vector<std::thread> scheduler_threads;
     std::vector<std::unordered_set<size_t>> core_fan_in;
     std::vector<std::unordered_set<size_t>> core_fan_out;
     std::vector<TimingHistory> core_timing_histories;
     std::vector<double> core_sync_costs; // Per-core sync work before overlap (s)
+    // Declare queues before worker threads so threads are stopped/destroyed
+    //  while the queues and their condition variables are still alive
     std::atomic<bool> should_stop{false};
     ThreadSafePriorityQueue<TimestepHandle, std::vector<TimestepHandle>,
             CompareTimesteps>
@@ -183,17 +185,38 @@ struct Scheduler
             CompareTimesteps>
             timesteps_to_write;
     std::shared_ptr<BookSimConfig> booksim_config;
+    std::vector<std::thread> scheduler_threads;
 
     TimingModel timing_model{timing_model_detailed};
     SyncProtocol sync_protocol;
-    size_t noc_width_in_tiles;
-    size_t noc_height_in_tiles;
-    size_t buffer_size;
-    size_t core_count;
-    size_t max_cores_per_tile;
-    size_t max_steps_async; // TODO: make per core?
-    double latency_timestep_fixed;
-    double sync_barrier_delay; // Chip-wide size-dependent synchronization cost
+    size_t noc_width_in_tiles{0UL};
+    size_t noc_height_in_tiles{0UL};
+    size_t buffer_size{1UL};
+    size_t core_count{0UL};
+    size_t max_cores_per_tile{0UL};
+    size_t max_steps_async{0UL}; // TODO: could be made per-core
+    double latency_timestep_fixed{0.0};
+    double sync_barrier_delay{0.0}; // Chip-wide size-dependent synchronization cost
+    double timestep_sync_delay{0.0};
+
+    Scheduler() = default;
+    ~Scheduler()
+    {
+        should_stop = true;
+        timesteps_to_schedule.set_terminate();
+        timesteps_to_write.set_terminate();
+        for (auto &thread : scheduler_threads)
+        {
+            if (thread.joinable())
+            {
+                thread.join();
+            }
+        }
+    }
+    Scheduler(const Scheduler &) = delete;
+    Scheduler &operator=(const Scheduler &) = delete;
+    Scheduler(Scheduler &&) = delete;
+    Scheduler &operator=(Scheduler &&) = delete;
 };
 
 // NetworkOnChipState is used by the scheduler to track the high-level state of

@@ -209,13 +209,13 @@ void sanafe::SpikingChip::clear_hw()
             std::fill(core.neuron_buffer.begin(), core.neuron_buffer.end(),
                     PipelineResult{});
 
-            for (auto &hw : core.pipeline_hw)
+            for (const auto &hw : core.pipeline_hw)
             {
                 // Reset counters and any internal model state
                 hw->neuron_count = 0;
                 hw->connection_count = 0;
                 hw->is_used = false;
-                hw->reset();
+                (*hw).reset();
             }
             // Clear core-core tracking
             core.fan_in.clear();
@@ -224,6 +224,7 @@ void sanafe::SpikingChip::clear_hw()
     }
 
     mapped_neuron_groups.clear();
+    total_neurons_mapped = 0UL;
 }
 
 void sanafe::SpikingChip::map_neurons(const SpikingNetwork &net)
@@ -280,6 +281,7 @@ void sanafe::SpikingChip::track_mapped_neurons()
 {
     // Create a structure tracking each neuron address against the corresponding
     //  mapped neuron, object
+    mapped_neuron_groups.clear();
     auto list_of_cores = cores();
 
     //  Push neurons first in their mapped order, causing this vector to
@@ -457,12 +459,12 @@ void sanafe::SpikingChip::flush_timestep_data(
     {
         TimestepHandle timestep_handle;
         const bool got_ts = scheduler.timesteps_to_write.pop(timestep_handle);
-        const Timestep &ts = timestep_handle.get();
 
         // Attempt to get the timestep. Note that if someone else is writing to
         //  the queue, we will have to wait until they are finished
-        if (got_ts)
+        if (got_ts && timestep_handle.valid())
         {
+            const Timestep &ts = timestep_handle.get();
             TRACE1(CHIP, "Retiring ts:%ld\n", ts.timestep);
             if (perf_trace.is_open())
             {
@@ -652,9 +654,9 @@ void sanafe::SpikingChip::reset()
             std::fill(core.neuron_buffer.begin(), core.neuron_buffer.end(),
                     PipelineResult{});
 
-            for (auto &hw : core.pipeline_hw)
+            for (const auto &hw : core.pipeline_hw)
             {
-                hw->reset();
+                (*hw).reset();
             }
         }
     }
@@ -1106,9 +1108,10 @@ void sanafe::SpikingChip::sim_format_run_summary(
     out << "sim_time: " << std::scientific << run_data.sim_time << "\n";
     // Give a more detailed energy breakdown, as this is often useful
     out << "energy:\n";
-    out << "  synapse:" << std::scientific << run_data.synapse_energy << "\n";
-    out << "  dendrite:" << std::scientific << run_data.dendrite_energy << "\n";
-    out << "  soma:" << std::scientific << run_data.soma_energy << "\n";
+    out << "  synapse: " << std::scientific << run_data.synapse_energy << "\n";
+    out << "  dendrite: " << std::scientific << run_data.dendrite_energy
+        << "\n";
+    out << "  soma: " << std::scientific << run_data.soma_energy << "\n";
     out << "  network: " << std::scientific << run_data.network_energy << "\n";
     out << "  sync: " << std::scientific << run_data.sync_energy << "\n";
     out << "  total: " << std::scientific << run_data.total_energy << "\n";
@@ -1210,36 +1213,30 @@ void sanafe::SpikingChip::forced_updates(const Timestep &ts)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
         Core &core = core_list.at(idx);
+        for (MappedConnection *con_ptr : core.connections_in)
+        {
+            MappedConnection &con = *con_ptr;
+            if (con.synapse_hw->update_every_timestep)
+            {
+                PipelineResult result = con.synapse_hw->update(
+                        con.mapped_synapse_hw_address, false, ts.timestep);
+                if (result.energy.has_value())
+                {
+                    con.synapse_hw->energy += result.energy.value();
+                }
+                // Latency is not considered; as it isn't within
+                //  either neuron processing or message processing
+            }
+        }
         for (MappedNeuron &n : core.neurons)
         {
-            // We cache whether to update one or more synapse units for each
-            //  neuron, to avoid costly iterations over all connections every
-            //  time-step
-            if (n.check_for_synapse_updates_every_timestep)
-            {
-                for (MappedConnection &con : n.connections_out)
-                {
-                    if (con.synapse_hw->update_every_timestep)
-                    {
-                        PipelineResult result = con.synapse_hw->update(
-                                con.mapped_synapse_hw_address, false,
-                                ts.timestep);
-                        if (result.energy.has_value())
-                        {
-                            con.synapse_hw->energy += result.energy.value();
-                        }
-                        // Latency is not considered; as it isn't within
-                        //  either neuron processing or message processing
-                    }
-                }
-            }
             if (n.dendrite_hw->update_every_timestep)
             {
                 sanafe::PipelineResult result =
                         n.dendrite_hw->update(n.mapped_dendrite_hw_address,
                                 std::nullopt, std::nullopt, ts.timestep);
-                if ((core.pipeline_config.buffer_position ==
-                            buffer_before_soma_unit))
+                if (core.pipeline_config.buffer_position ==
+                        buffer_before_soma_unit)
                 {
                     core.neuron_buffer.at(n.mapped_offset_within_core).current =
                             result.current;
@@ -1294,9 +1291,9 @@ sanafe::TimestepHandle sanafe::SpikingChip::sim_hw_timestep(
     ts_data.force_sync_barrier = force_sync;
     ts_data.set_cores(core_count);
     sim_reset_measurements();
-    auto setup_end_tm = std::chrono::steady_clock::now();
+    sim_timings.setup_end_tm = std::chrono::steady_clock::now();
 
-    sim_timings.neuron_processing_start_tm = setup_end_tm;
+    sim_timings.neuron_processing_start_tm = sim_timings.setup_end_tm;
     process_neurons(ts_data);
     sim_timings.neuron_processing_end_tm = std::chrono::steady_clock::now();
 
@@ -1874,9 +1871,9 @@ void sanafe::SpikingChip::sim_trace_write_perf_header(
     perf_trace_file << "total_energy";
 
     // Optional performance metrics
-    std::map<std::string, double> optional_perf_traces =
+    const std::map<std::string, double> optional_perf_traces =
             sim_trace_get_optional_traces();
-    for (auto &[name, trace] : optional_perf_traces)
+    for (const auto &[name, trace] : optional_perf_traces)
     {
         perf_trace_file << "," << name;
     }
@@ -1923,7 +1920,6 @@ void sanafe::SpikingChip::sim_trace_record_spikes(
                 spike_trace_file << neuron.offset << ",";
                 spike_trace_file << timestep;
                 spike_trace_file << "\n";
-                spike_trace_file.flush();
             }
         }
     }
@@ -2061,7 +2057,6 @@ void sanafe::sim_trace_record_message(
     message_trace_file << m.min_hop_delay << ",";
     message_trace_file << m.messages_along_route;
     message_trace_file << "\n";
-    message_trace_file.flush();
 }
 
 std::vector<sanafe::NeuronAddress> sanafe::SpikingChip::get_spikes() const

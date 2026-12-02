@@ -117,16 +117,15 @@ void sanafe::plugin_init_hw(
     // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
     auto *create_func =
             reinterpret_cast<create_hw *>(plugin_dlsym(hw, create.c_str()));
-    plugin_create_hw[model_name] = create_func;
     // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
 
-    // cppcheck-suppress knownConditionTrueFalse
-    if (hw == nullptr)
+    if (create_func == nullptr)
     {
-        INFO("Error: Couldn't load library %s: %s\n",
+        INFO("Error: Couldn't load symbol %s from %s: %s\n", create.c_str(),
                 plugin_path.string().c_str(), plugin_dlerror().c_str());
-        throw std::runtime_error("Error: Could not load library.\n");
+        throw std::runtime_error("Error: Could not load plugin symbol.\n");
     }
+    plugin_create_hw[model_name] = create_func;
     INFO("Loaded plugin symbols for %s.\n", model_name.c_str());
 }
 

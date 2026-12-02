@@ -104,9 +104,12 @@ def plot_energy(
         unit = "%"
 
     if colors is None:
-        colors = style.energy_colors[:len(components)]
+        palette = DEFAULT_COLORS
+        if len(components) <= len(style.energy_colors):
+            palette = style.energy_colors
+        colors = [palette[i % len(palette)] for i in range(len(components))]
     if component_labels is None:
-        if len(components) <= len(style.energy_component_names):
+        if list(components) == _ENERGY_COLUMNS:
             component_labels = style.energy_component_names[:len(components)]
         else:
             component_labels = [c.replace("_energy", "").replace("_", " ").title()
@@ -122,7 +125,7 @@ def plot_energy(
         for vals, label, color in zip(scaled, component_labels, colors):
             ax.fill_between(timesteps, bottom, bottom + vals,
                             label=label, color=color,
-                            alpha=style.perf_fill_alpha + 0.4, **kwargs)
+                            alpha=min(1.0, style.perf_fill_alpha + 0.4), **kwargs)
             bottom = bottom + vals
         if show_total and not normalize and "total_energy" in df.columns:
             ax.plot(timesteps, df["total_energy"].values / factor,

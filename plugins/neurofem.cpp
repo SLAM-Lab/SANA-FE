@@ -194,7 +194,12 @@ sanafe::PipelineResult NeuroFEMModel::update(size_t neuron_address,
         std::optional<double> current_in,
         std::optional<size_t> synaptic_address, const long int simulation_time)
 {
-    NeuroFEMNeuron &n = neurons[neuron_address];
+    if (neuron_address >= neurons.size())
+    {
+        neurons.resize(neuron_address + 1UL);
+        check_compartments();
+    }
+    NeuroFEMNeuron &n = neurons.at(neuron_address);
     sanafe::NeuronStatus state{sanafe::neuron_state_unset};
 
     // Update time-step double buffered dendritic accumulators
@@ -211,16 +216,12 @@ sanafe::PipelineResult NeuroFEMModel::update(size_t neuron_address,
         n.next_u1_dendritic_accumulator = std::nullopt;
         n.next_u2_dendritic_accumulator = std::nullopt;
 
-        TRACE1(PLUGINS,
-                "Updating potential (nid:%zu cx:%zu ts:%ld), before:%lf\n",
-                neuron_address, cx_address, n.timesteps_simulated,
-                cx.potential);
+        TRACE1(PLUGINS, "Updating potential (nid:%zu ts:%ld), before:%lf\n",
+                neuron_address, n.timesteps_simulated, n.potential);
 
         state = process_fem(n);
-        TRACE1(PLUGINS,
-                "Updating potential (nid:%zu cx:%zu ts:%ld), after:%lf\n",
-                neuron_address, cx_address, n.timesteps_simulated,
-                cx.potential);
+        TRACE1(PLUGINS, "Updating potential (nid:%zu ts:%ld), after:%lf\n",
+                neuron_address, n.timesteps_simulated, n.potential);
 
         ++n.timesteps_simulated;
     }

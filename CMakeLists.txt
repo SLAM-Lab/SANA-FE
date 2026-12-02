@@ -304,6 +304,7 @@ endif()
 if(ENABLE_TESTING)
     list(FILTER SOURCE_FILES EXCLUDE REGEX "pymodule.cpp")
     list(FILTER SOURCE_FILES EXCLUDE REGEX "pytrace.cpp")
+    list(FILTER SOURCE_FILES EXCLUDE REGEX "main.cpp")
     add_library(sanafe STATIC ${SOURCE_FILES} ${HEADER_FILES})
 
     if(MSVC)
@@ -314,6 +315,10 @@ if(ENABLE_TESTING)
     target_link_libraries(sanafe PUBLIC ryml::ryml)
     target_link_libraries(sanafe PUBLIC booksim)
     target_link_libraries(sanafe PRIVATE ${CMAKE_DL_LIBS})
+    if (OpenMP_CXX_FOUND AND ENABLE_OPENMP)
+        target_link_libraries(sanafe PRIVATE OpenMP::OpenMP_CXX)
+        target_compile_definitions(sanafe PRIVATE HAVE_OPENMP)
+    endif()
     target_link_libraries(sanafe PRIVATE Threads::Threads)
     target_include_directories(sanafe PUBLIC
         ${CMAKE_SOURCE_DIR}/src

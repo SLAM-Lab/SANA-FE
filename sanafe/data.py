@@ -112,7 +112,7 @@ def spikes_to_raster(
             neuron_ids.append(nid)
 
     matrix = np.zeros((len(neuron_ids), len(timesteps)), dtype=bool)
-    if len(df) and neuron_ids and timesteps:
+    if len(df) and neuron_ids and len(timesteps):
         rows = df["neuron_id"].map(row_of).to_numpy()
         cols = df["timestep"].to_numpy() - t_start
         valid = (rows >= 0) & (cols >= 0) & (cols < len(timesteps))
@@ -201,6 +201,7 @@ def potentials_to_dataframe(source: Any,
 
     if _is_path(source):
         df = pd.read_csv(source)
+        df = df.loc[:, ~df.columns.str.startswith("Unnamed")]
         if "timestep" in df.columns:
             df = df.set_index("timestep")
         df.columns = [c.replace("neuron ", "", 1) for c in df.columns]

@@ -176,6 +176,7 @@ void sanafe::PipelineUnit::set_attributes_hw(
 {
     model_attributes = model_info.model_attributes;
     plugin_lib = model_info.plugin_library_path;
+    model = model_info.name;
     name = std::move(unit_name);
     log_energy = model_info.log_energy;
     log_latency = model_info.log_latency;

@@ -2,7 +2,7 @@
 //  This work was produced under contract #2317831 to National Technology and
 //  Engineering Solutions of Sandia, LLC which is under contract
 //  No. DE-NA0003525 with the U.S. Department of Energy.
-// schedule.hpp: Schedule global order of messages on a neuromorphic chip
+// schedule.cpp: Schedule global order of messages on a neuromorphic chip
 //  The schedule then determines on-chip timing and predicts run-time.
 //  The scheduler maintains a priority queue of messages and accounts for
 //  message generation delays, receiving delays and network delays. Generation
@@ -117,10 +117,12 @@ double sanafe::schedule_messages_timestep_analytical_barrier(
         }
     }
 
-    const double max_message_processing =
+    const double max_message_processing = message_processing_latencies.empty() ?
+            0.0 :
             *std::max_element(message_processing_latencies.begin(),
                     message_processing_latencies.end());
-    const double max_neuron_processing =
+    const double max_neuron_processing = neuron_processing_latencies.empty() ?
+            0.0 :
             *std::max_element(neuron_processing_latencies.begin(),
                     neuron_processing_latencies.end());
 
@@ -641,25 +643,26 @@ void sanafe::NetworkOnChipState::update_message_density(
         const Message &message, const bool entering_noc)
 {
     // Start with some sanity checks
-    if ((message.src_x > noc_width_in_tiles) ||
-            (message.dest_x > noc_width_in_tiles))
+    if ((message.src_x >= noc_width_in_tiles) ||
+            (message.dest_x >= noc_width_in_tiles))
     {
-        INFO("Error: Message x > noc width. Fix the NoC dimensions in the arch "
+        INFO("Error: Message x >= noc width. Fix the NoC dimensions in the arch "
              "description.\n");
-        throw std::runtime_error("Message x > NoC width");
+        throw std::runtime_error("Message x >= NoC width");
     }
-    if ((message.src_y > noc_height_in_tiles) ||
-            (message.dest_y > noc_height_in_tiles))
+    if ((message.src_y >= noc_height_in_tiles) ||
+            (message.dest_y >= noc_height_in_tiles))
     {
-        INFO("Error: message y > noc width. Fix the NoC dimensions in the arch "
+        INFO("Error: Message y >= noc height. Fix the NoC dimensions in the arch "
              "description.\n");
-        throw std::runtime_error("Message y > NoC height");
+        throw std::runtime_error("Message y >= NoC height");
     }
 
     // Adjust by dividing by the total number of links along the path, also
     //  including the output link at the sending core and input link at the
     //  receiving core, i.e. the hops plus 2. The total sum of the added
-    //  densities along the path should equal one for one new message.
+    //  densities along both the path and receiving core buffer should equal one
+    //  for one new message.
     constexpr double input_plus_output_link = 2.0;
     double adjust = (1.0 /
             (input_plus_output_link + static_cast<double>(message.hops)));

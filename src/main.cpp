@@ -4,9 +4,6 @@
 //  No. DE-NA0003525 with the U.S. Department of Energy.
 // main.cpp - Command line interface
 // Performance simulation of neuromorphic architectures
-#include <cstdio>
-#include <cstdlib>
-#include <cstring>
 #include <filesystem> // For std::filesystem::path
 #include <stdexcept>
 #include <string>
@@ -61,7 +58,7 @@ int main(int argc, const char *argv[])
         INFO("Running simulation.\n");
         sanafe::TraceFlags trace_flags;
         trace_flags.record_spikes = optional_flags.record_spikes;
-        trace_flags.record_potentials = optional_flags.record_spikes;
+        trace_flags.record_potentials = optional_flags.record_potentials;
         trace_flags.record_neuron_state = optional_flags.record_neuron_state;
         trace_flags.record_perf = optional_flags.record_perf;
         trace_flags.record_messages = optional_flags.record_messages;

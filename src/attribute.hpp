@@ -110,6 +110,7 @@ struct ModelAttribute
 
         for (const auto &element : value_vector)
         {
+            // cppcheck-suppress useStlAlgorithm
             cast_vector.push_back(static_cast<T>(element));
         }
         return cast_vector;

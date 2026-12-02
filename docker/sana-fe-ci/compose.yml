@@ -1,0 +1,8 @@
+# docker compose -f docker/sana-fe-ci/compose.yml run --build --rm ci
+services:
+  ci:
+    build: .
+    image: sanafe-ci
+    volumes:
+      - ../..:/src:ro        # repository under test (read-only)
+      - ../../logs:/out      # results (git-ignored)

@@ -46,16 +46,24 @@ def build_python(label:, build_dir:, log_file:)
     return false
   end
 
-  gcc   = ENV["GCC_PATH"]   || "/usr/bin/gcc"
-  clang = ENV["CLANG_PATH"] || "/usr/bin/clang"
-  cc    = (label == "GCC" ? gcc : clang)
-  cxx   = cc.sub(/gcc(\Z|$)/, "g++").sub(/clang(\Z|$)/, "clang++")
+  # Configure the C++ compiler from environment variables
+  cxx = if label == "GCC"
+          ENV["GCC_PATH"] || "/usr/bin/g++"
+        else
+          ENV["CLANG_PATH"] || "/usr/bin/clang++"
+        end
+  # Derive the corresponding C compiler
+  cc = cxx.sub(/clang\+\+|\bg\+\+/, "clang++" => "clang", "g++" => "gcc")
 
   # GCC needs -lgomp; Clang needs -lomp
   omp_lib_flag = (label == "Clang") ? "-lomp" : "-lgomp"
   omp_flags    = "-fopenmp #{omp_lib_flag} -Wl,--no-as-needed"
 
   install_ok = false
+
+  # Remove old build directories to prevent CMake from reusing caches from the
+  #  previous build
+  FileUtils.rm_rf(Dir.glob("build/{temp,lib,bdist}.*"))
 
   File.open(full_log_path, "w") do |log|
     log.sync = true

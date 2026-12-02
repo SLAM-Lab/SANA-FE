@@ -316,6 +316,7 @@ public:
     };
 
 private:
+
     std::vector<LoihiCompartment> compartments{loihi_max_compartments};
     NoiseType noise_type{noise_none};
     std::ifstream noise_stream;
@@ -323,6 +324,7 @@ private:
     long int random_mask{0x7f};
     int noise_bits{7};
 
+    static void check_timestep(const LoihiCompartment &cx, const long int simulation_time);
     static void loihi_leak(LoihiCompartment &cx);
     static void loihi_quantize(LoihiCompartment &cx);
     static bool loihi_threshold_and_reset(LoihiCompartment &cx);
@@ -387,9 +389,10 @@ public:
 
 private:
     std::vector<TrueNorthNeuron> neurons{truenorth_max_neurons};
+    std::mt19937 rng{1};
 
     static void truenorth_leak(TrueNorthNeuron &n);
-    static bool truenorth_threshold_and_reset(TrueNorthNeuron &n);
+    bool truenorth_threshold_and_reset(TrueNorthNeuron &n);
 };
 
 class InputModel : public SomaUnit
@@ -405,7 +408,10 @@ public:
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) override;
     PipelineResult update(size_t neuron_address, std::optional<double> current_in, long int simulation_time) override;
-    void reset() override { send_spike = false;
+    void reset() override
+    {
+        send_spike = false;
+        curr_spike = 0UL;
     }
     static inline const std::unordered_map<std::string, std::string> input_attributes{
         {"rate", "(float) Rate-based input encoding."},

@@ -99,8 +99,11 @@ def plot_raster(
     else:
         ax.set_ylabel(ylabel)
 
-    t_max = df["timestep"].max() if len(df) else 0
-    ax.set_xlim(-0.5, float(t_max) + 0.5)
+    if time_range is not None:
+        ax.set_xlim(float(time_range[0]) - 0.5, float(time_range[1]) - 0.5)
+    else:
+        t_max = df["timestep"].max() if len(df) else 0
+        ax.set_xlim(-0.5, float(t_max) + 0.5)
     ax.set_ylim(-0.5, max(y_cursor - group_spacing, 0.5) + 0.5)
 
     style_axis(ax, style, xlabel=xlabel, title=title)
@@ -138,10 +141,10 @@ def raster_plot_matrix(
     style = style or get_default_style()
 
     if time_range is not None:
-        spike_matrix = spike_matrix[time_range[0]:time_range[1], :]
+        spike_matrix = spike_matrix[:, time_range[0]:time_range[1]]
 
-    n_timesteps, n_neurons = spike_matrix.shape
-    spike_times, spike_neurons = np.where(spike_matrix)
+    n_neurons, n_timesteps = spike_matrix.shape
+    spike_neurons, spike_times = np.where(spike_matrix)
 
     if ax is None:
         fig, ax = create_figure(figsize=figsize, style=style)
