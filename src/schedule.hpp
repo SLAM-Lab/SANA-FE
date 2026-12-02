@@ -126,6 +126,7 @@ public:
             terminated_ = true;
         }
         cv_.notify_all();
+        empty_cv_.notify_all();
     }
 
 private:

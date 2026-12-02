@@ -90,10 +90,12 @@ double sanafe::schedule_messages_timestep_simple(
         }
     }
 
-    const double max_message_processing =
+    const double max_message_processing = message_processing_latencies.empty() ?
+            0.0 :
             *std::max_element(message_processing_latencies.begin(),
                     message_processing_latencies.end());
-    const double max_neuron_processing =
+    const double max_neuron_processing = neuron_processing_latencies.empty() ?
+            0.0 :
             *std::max_element(neuron_processing_latencies.begin(),
                     neuron_processing_latencies.end());
 
