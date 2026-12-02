@@ -1048,6 +1048,14 @@ void sanafe::description_map_neuron(const ryml::Parser &parser, Neuron &n,
 
     // Get pointers to the h/w we're mapping to
     const auto dot_pos = core_address.find('.');
+    if (dot_pos == std::string::npos || dot_pos == 0UL ||
+            dot_pos + 1UL >= core_address.size())
+    {
+        throw YamlDescriptionParsingError(
+                "Invalid core address '" + core_address +
+                        "'; expected '<tile_id>.<core_offset>'",
+                parser, mapping_info);
+    }
     const size_t tile_id = std::stoull(core_address.substr(0, dot_pos));
     const size_t core_offset_within_tile =
             std::stoull(core_address.substr(dot_pos + 1));
@@ -1210,6 +1218,8 @@ ryml::NodeRef sanafe::yaml_serialize_network(ryml::NodeRef root,
                 const std::map<std::string, ModelAttribute> default_attributes{};
                 yaml_serialize_model_attributes(default_attributes, edge_node,
                         connection.synapse_attributes);
+                yaml_serialize_model_attributes(default_attributes, edge_node,
+                        connection.dendrite_attributes);
             }
         }
     }
