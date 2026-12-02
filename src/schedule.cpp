@@ -503,7 +503,8 @@ void sanafe::NocInfo::update_message_density(
     // Adjust by dividing by the total number of links along the path, also
     //  including the output link at the sending core and input link at the
     //  receiving core, i.e. the hops plus 2. The total sum of the added
-    //  densities along the path should equal one for one new message.
+    //  densities along both the path and receiving core buffer should equal one
+    //  for one new message.
     constexpr double input_plus_output_link = 2.0;
     double adjust = (1.0 /
             (input_plus_output_link + static_cast<double>(message.hops)));

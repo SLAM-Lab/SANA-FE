@@ -56,7 +56,7 @@ class CMakeBuild(build_ext):
                       "-DBUILD_WHEEL=ON"]
         print(f"CMake Arguments: {cmake_args}")
         cfg = "Debug" if self.debug else "Release"
-        build_args = ["--config", cfg, "-j", jobs]
+        build_args = ["--config", cfg, "-j", str(jobs)]
 
         if platform.system() == "Windows":
             cmake_args += [f"-DCMAKE_LIBRARY_OUTPUT_DIRECTORY_{cfg.upper()}={extdir}"]
@@ -77,7 +77,7 @@ class CMakeBuild(build_ext):
         env = os.environ.copy()
         env["CXXFLAGS"] = (
             f"{env.get('CXXFLAGS', '')} "
-            f"-DVERSION_INFO=\\'{self.distribution.get_version()}\\'"
+            f'-DVERSION_INFO="{self.distribution.get_version()}"'
         )
         env["CMAKE_BUILD_PARALLEL_LEVEL"] = str(jobs)
         if not os.path.exists(self.build_temp):
