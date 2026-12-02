@@ -132,21 +132,26 @@ sanafe::ModelAttribute pyobject_to_model_attribute(
     //  does enforce a representation that will always be possible to save
     //  and load (and be reproducible)
     sanafe::ModelAttribute attribute;
+    bool is_bool{false};
     bool is_int{false};
     bool is_float{false};
     const bool is_string = pybind11::isinstance<pybind11::str>(value);
 
-    const bool is_numpy = pybind11::hasattr(value, "dtype");
-    if (is_numpy)
+    const bool is_numpy_scalar = pybind11::hasattr(value, "dtype") &&
+            (!pybind11::hasattr(value, "ndim") ||
+                    value.attr("ndim").cast<int>() == 0);
+    if (is_numpy_scalar)
     {
         auto dtype = value.attr("dtype");
         const auto code = dtype.attr("kind").cast<std::string>();
+        is_bool = (code == "b");
         is_int = (code == "i" || code == "u");
         is_float = (code == "f");
     }
-    else
+    else if (!pybind11::hasattr(value, "dtype"))
     {
-        is_int = pybind11::isinstance<pybind11::int_>(value);
+        is_bool = pybind11::isinstance<pybind11::bool_>(value);
+        is_int = !is_bool && pybind11::isinstance<pybind11::int_>(value);
         is_float = pybind11::isinstance<pybind11::float_>(value);
     }
 
@@ -155,6 +160,11 @@ sanafe::ModelAttribute pyobject_to_model_attribute(
     {
         attribute.value = pybind11::cast<std::string>(value);
         TRACE1(PYMODULE, "Converted str to attribute\n");
+    }
+    else if (is_bool)
+    {
+        attribute.value = pybind11::cast<bool>(value);
+        TRACE1(PYMODULE, "Converted bool to attribute\n");
     }
     else if (is_int)
     {
@@ -386,8 +396,13 @@ sanafe::NeuronGroup &pycreate_neuron_group(sanafe::SpikingNetwork *self,
             pydict_to_model_attributes(model_dict);
     default_neuron_config.model_attributes = std::move(model_attributes);
 
+    if (neuron_count < 0)
+    {
+        throw std::invalid_argument("neuron_count must be >= 0");
+    }
     return self->create_neuron_group(
-            group_name, neuron_count, default_neuron_config);
+            group_name, static_cast<size_t>(neuron_count),
+            default_neuron_config);
 }
 
 std::unique_ptr<sanafe::TileConfiguration> pyconstruct_tile(std::string name,
@@ -686,7 +701,10 @@ pybind11::dict pysim(sanafe::SpikingChip *self, const long int timesteps,
             processing_threads, ")");
 #else
     const int total_threads_available = omp_get_num_procs();
-    omp_set_num_threads(std::min(total_threads_available, processing_threads));
+    const int threads_to_use = (processing_threads > 0) ?
+            std::min(total_threads_available, processing_threads) :
+            1;
+    omp_set_num_threads(threads_to_use);
 #endif
 
     const bool overwrite_if_trace_exists = write_trace_headers;
@@ -1291,8 +1309,7 @@ PYBIND11_MODULE(sanafecpp, m)
                     pybind11::arg("parent_tile_id"),
                     pybind11::arg("offset_within_tile"),
                     pybind11::arg("core_id"),
-                    pybind11::arg("buffer_position") =
-                            sanafe::buffer_before_soma_unit,
+                    pybind11::arg("buffer_position") = "soma",
                     pybind11::arg("buffer_inside_unit") = false,
                     pybind11::arg("max_neurons_supported") =
                             sanafe::default_max_neurons,
