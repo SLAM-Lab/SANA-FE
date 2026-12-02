@@ -504,14 +504,17 @@ void pyflush_timestep_data(sanafe::SpikingChip *self, sanafe::RunData &rd,
     while (!scheduler.timesteps_to_write.empty())
     {
         sanafe::TimestepHandle timestep_handle;
-        scheduler.timesteps_to_write.pop(timestep_handle);
-        const sanafe::Timestep &ts = timestep_handle.get();
-        TRACE1(CHIP, "retiring ts:%ld\n", ts.timestep);
+        const bool got_ts = scheduler.timesteps_to_write.pop(timestep_handle);
+        if (got_ts && timestep_handle.valid())
+        {
+            const sanafe::Timestep &ts = timestep_handle.get();
+            TRACE1(CHIP, "retiring ts:%ld\n", ts.timestep);
 
-        perf.record_hw_metrics(ts);
-        message_trace.record_hw_metrics(ts);
-        sanafe::SpikingChip::update_run_data(rd, ts);
-        self->retire_timestep(ts);
+            perf.record_hw_metrics(ts);
+            message_trace.record_hw_metrics(ts);
+            sanafe::SpikingChip::update_run_data(rd, ts);
+            self->retire_timestep(ts);
+        }
     }
 }
 

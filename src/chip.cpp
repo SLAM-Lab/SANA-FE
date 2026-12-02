@@ -414,12 +414,12 @@ void sanafe::SpikingChip::flush_timestep_data(
     {
         TimestepHandle timestep_handle;
         const bool got_ts = scheduler.timesteps_to_write.pop(timestep_handle);
-        const Timestep &ts = timestep_handle.get();
 
         // Attempt to get the timestep. Note that if someone else is writing to
         //  the queue, we will have to wait until they are finished
-        if (got_ts)
+        if (got_ts && timestep_handle.valid())
         {
+            const Timestep &ts = timestep_handle.get();
             TRACE1(CHIP, "Retiring ts:%ld\n", ts.timestep);
             if (perf_trace.is_open())
             {
