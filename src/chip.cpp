@@ -169,7 +169,7 @@ void sanafe::SpikingChip::clear_hw()
             std::fill(core.timestep_buffer.begin(), core.timestep_buffer.end(),
                     PipelineResult{});
 
-            for (auto &hw : core.pipeline_hw)
+            for (const auto &hw : core.pipeline_hw)
             {
                 // Reset counters and any internal model state
                 hw->neuron_count = 0;
@@ -585,7 +585,7 @@ void sanafe::SpikingChip::reset()
             std::fill(core.timestep_buffer.begin(), core.timestep_buffer.end(),
                     PipelineResult{});
 
-            for (auto &hw : core.pipeline_hw)
+            for (const auto &hw : core.pipeline_hw)
             {
                 (*hw).reset();
             }
