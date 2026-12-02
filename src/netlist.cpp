@@ -6,6 +6,7 @@
 #include <charconv>
 #include <cstddef>
 #include <fstream>
+#include <ios>
 #include <limits>
 #include <map>
 #include <optional>

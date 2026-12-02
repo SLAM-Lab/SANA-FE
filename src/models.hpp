@@ -265,6 +265,7 @@ public:
     };
 
 private:
+
     std::vector<LoihiCompartment> compartments{loihi_max_compartments};
     NoiseType noise_type{noise_none};
     std::ifstream noise_stream;
@@ -272,6 +273,7 @@ private:
     long int random_mask{0x7f};
     int noise_bits{7};
 
+    static void check_timestep(const LoihiCompartment &cx, const long int simulation_time);
     static void loihi_leak(LoihiCompartment &cx);
     static void loihi_quantize(LoihiCompartment &cx);
     static bool loihi_threshold_and_reset(LoihiCompartment &cx);

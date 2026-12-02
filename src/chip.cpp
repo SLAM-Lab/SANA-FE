@@ -1574,9 +1574,9 @@ void sanafe::SpikingChip::sim_trace_write_perf_header(
     perf_trace_file << "total_energy";
 
     // Optional performance metrics
-    std::map<std::string, double> optional_perf_traces =
+    const std::map<std::string, double> optional_perf_traces =
             sim_trace_get_optional_traces();
-    for (auto &[name, trace] : optional_perf_traces)
+    for (const auto &[name, trace] : optional_perf_traces)
     {
         perf_trace_file << "," << name;
     }

@@ -533,11 +533,9 @@ bool sanafe::LoihiLifModel::loihi_threshold_and_reset(LoihiCompartment &cx)
     return fired;
 }
 
-sanafe::PipelineResult sanafe::LoihiLifModel::update(
-        const size_t neuron_address, const std::optional<double> current_in,
-        const long int simulation_time)
+void sanafe::LoihiLifModel::check_timestep(
+        const LoihiCompartment &cx, const long int simulation_time)
 {
-    LoihiCompartment &cx = compartments.at(neuron_address);
     if (cx.timesteps_simulated == simulation_time)
     {
         throw std::runtime_error(
@@ -548,6 +546,14 @@ sanafe::PipelineResult sanafe::LoihiLifModel::update(
     {
         throw std::runtime_error("This model must update every time-step.\n");
     }
+}
+
+sanafe::PipelineResult sanafe::LoihiLifModel::update(
+        const size_t neuron_address, const std::optional<double> current_in,
+        const long int simulation_time)
+{
+    LoihiCompartment &cx = compartments.at(neuron_address);
+    check_timestep(cx, simulation_time);
 
     // Calculate the change in potential since the last update e.g.
     //  integate inputs and apply any potential leak
