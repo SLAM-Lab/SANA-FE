@@ -181,6 +181,7 @@ void sanafe::SpikingChip::clear_hw()
     }
 
     mapped_neuron_groups.clear();
+    total_neurons_mapped = 0UL;
 }
 
 void sanafe::SpikingChip::map_neurons(const SpikingNetwork &net)
@@ -237,6 +238,7 @@ void sanafe::SpikingChip::track_mapped_neurons()
 {
     // Create a structure tracking each neuron address against the corresponding
     //  mapped neuron, object
+    mapped_neuron_groups.clear();
     auto list_of_cores = cores();
 
     //  Push neurons first in their mapped order, causing this vector to
@@ -883,9 +885,9 @@ void sanafe::SpikingChip::sim_format_run_summary(
     out << "sim_time: " << std::scientific << run_data.sim_time << "\n";
     // Give a more detailed energy breakdown, as this is often useful
     out << "energy:\n";
-    out << "  synapse:" << std::scientific << run_data.synapse_energy << "\n";
-    out << "  dendrite:" << std::scientific << run_data.dendrite_energy << "\n";
-    out << "  soma:" << std::scientific << run_data.soma_energy << "\n";
+    out << "  synapse: " << std::scientific << run_data.synapse_energy << "\n";
+    out << "  dendrite: " << std::scientific << run_data.dendrite_energy << "\n";
+    out << "  soma: " << std::scientific << run_data.soma_energy << "\n";
     out << "  network: " << std::scientific << run_data.network_energy << "\n";
     out << "  total: " << std::scientific << run_data.total_energy << "\n";
     // Give a more detailed simulator walltime breakdown too

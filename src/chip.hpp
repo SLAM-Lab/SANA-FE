@@ -74,7 +74,14 @@ public:
     void flush_timestep_data(RunData &rd, Scheduler &scheduler);
     void retire_timestep(const Timestep &ts);
 
-    void set_heartbeat(long int timesteps) { heartbeat = timesteps; }
+    void set_heartbeat(long int timesteps)
+    {
+        if (timesteps <= 0L)
+        {
+            throw std::invalid_argument("Heartbeat timesteps must be > 0");
+        }
+        heartbeat = timesteps;
+    }
     double get_power() const noexcept;
     std::vector<NeuronAddress> get_spikes() const;
     std::vector<double> get_potentials() const;
