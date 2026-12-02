@@ -32,8 +32,11 @@ sanafe::PipelineResult sanafe::CurrentBasedSynapseModel::update(
     PipelineResult output;
     if (read)
     {
-        TRACE1(MODELS, "w:%lf\n", weights[synapse_address]);
-        output.current = weights.at(synapse_address);
+        const double weight = (synapse_address < weights.size()) ?
+                weights.at(synapse_address) :
+                0.0;
+        TRACE1(MODELS, "w:%lf\n", weight);
+        output.current = weight;
     }
     else
     {
@@ -158,13 +161,13 @@ void sanafe::AccumulatorWithDelayModel::set_attribute_edge(
     if ((attribute_name == "delay") || (attribute_name == "d"))
     {
         const int delay = static_cast<int>(param);
-        if ((static_cast<size_t>(delay) - 1) > max_delay)
-        {
-            throw std::runtime_error("Error: delay > max delay\n");
-        }
-        if (static_cast<size_t>(delay) < 1)
+        if (delay < 1)
         {
             throw std::runtime_error("Error: delay < 1\n");
+        }
+        if ((static_cast<size_t>(delay) - 1UL) > max_delay)
+        {
+            throw std::runtime_error("Error: delay > max delay\n");
         }
         delays.at(synapse_address) = static_cast<size_t>(delay);
     }
@@ -401,6 +404,10 @@ void sanafe::LoihiLifModel::set_attribute_hw(
 void sanafe::LoihiLifModel::set_attribute_neuron(const size_t neuron_address,
         const std::string &attribute_name, const ModelAttribute &param)
 {
+    if (neuron_address >= compartments.size())
+    {
+        compartments.resize(neuron_address + 1UL);
+    }
     LoihiCompartment &cx = compartments.at(neuron_address);
 
     if (attribute_name == "threshold")
@@ -494,6 +501,10 @@ bool sanafe::LoihiLifModel::loihi_threshold_and_reset(LoihiCompartment &cx)
         {
             cx.potential -= cx.threshold;
         }
+        else if (cx.reset_mode == sanafe::neuron_reset_saturate)
+        {
+            cx.potential = cx.threshold;
+        }
         TRACE1(MODELS, "Neuron fired.\n");
         // Set the refractory period countdown which decrements every timestep,
         //  when this gets to zero, the neuron can spike again
@@ -585,7 +596,10 @@ sanafe::PipelineResult sanafe::LoihiLifModel::update(
 
     // Manage timestep counters
     ++(cx.timesteps_simulated);
-    cx.refractory_count = std::max(0, cx.refractory_count - 1);
+    if (state != sanafe::fired)
+    {
+        cx.refractory_count = std::max(0, cx.refractory_count - 1);
+    }
 
     PipelineResult output{};
     output.status = state;
