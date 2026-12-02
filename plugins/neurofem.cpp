@@ -216,13 +216,11 @@ sanafe::PipelineResult NeuroFEMModel::update(size_t neuron_address,
         n.next_u1_dendritic_accumulator = std::nullopt;
         n.next_u2_dendritic_accumulator = std::nullopt;
 
-        TRACE1(PLUGINS,
-                "Updating potential (nid:%zu ts:%ld), before:%lf\n",
+        TRACE1(PLUGINS, "Updating potential (nid:%zu ts:%ld), before:%lf\n",
                 neuron_address, n.timesteps_simulated, n.potential);
 
         state = process_fem(n);
-        TRACE1(PLUGINS,
-                "Updating potential (nid:%zu ts:%ld), after:%lf\n",
+        TRACE1(PLUGINS, "Updating potential (nid:%zu ts:%ld), after:%lf\n",
                 neuron_address, n.timesteps_simulated, n.potential);
 
         ++n.timesteps_simulated;

@@ -1051,9 +1051,8 @@ void sanafe::description_map_neuron(const ryml::Parser &parser, Neuron &n,
     if (dot_pos == std::string::npos || dot_pos == 0UL ||
             dot_pos + 1UL >= core_address.size())
     {
-        throw YamlDescriptionParsingError(
-                "Invalid core address '" + core_address +
-                        "'; expected '<tile_id>.<core_offset>'",
+        throw YamlDescriptionParsingError("Invalid core address '" +
+                        core_address + "'; expected '<tile_id>.<core_offset>'",
                 parser, mapping_info);
     }
     const size_t tile_id = std::stoull(core_address.substr(0, dot_pos));

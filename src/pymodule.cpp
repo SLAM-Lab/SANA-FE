@@ -400,9 +400,8 @@ sanafe::NeuronGroup &pycreate_neuron_group(sanafe::SpikingNetwork *self,
     {
         throw std::invalid_argument("neuron_count must be >= 0");
     }
-    return self->create_neuron_group(
-            group_name, static_cast<size_t>(neuron_count),
-            default_neuron_config);
+    return self->create_neuron_group(group_name,
+            static_cast<size_t>(neuron_count), default_neuron_config);
 }
 
 std::unique_ptr<sanafe::TileConfiguration> pyconstruct_tile(std::string name,

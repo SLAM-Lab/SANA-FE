@@ -796,7 +796,8 @@ bool sanafe::TrueNorthModel::truenorth_threshold_and_reset(TrueNorthNeuron &n)
         //  Checkers will complain this function is not very 'random'
         //  but here we care about emulating hardware behavior over randomness.
         // NOLINTNEXTLINE(cert-msc30-c, cert-msc50-cpp, misc-predictable-rand)
-        const unsigned int r = static_cast<unsigned int>(rng()) & n.random_range_mask;
+        const unsigned int r = static_cast<unsigned int>(rng()) &
+                n.random_range_mask;
         v += static_cast<double>(r);
     }
     TRACE2(MODELS, "v:%lf +vth:%lf mode:%d -vth:%lf mode:%d\n", v, n.threshold,

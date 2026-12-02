@@ -124,9 +124,13 @@ public:
         TRACE1(MODELS, "Updating potential, before:%f\n", V);
 
         const double d_n = V + 55.0;
-        alpha_n = (std::fabs(d_n) < 1e-7) ? 0.1 : (0.01 * d_n) / (1.0 - exp(-0.1 * d_n));
+        alpha_n = (std::fabs(d_n) < 1e-7) ?
+                0.1 :
+                (0.01 * d_n) / (1.0 - exp(-0.1 * d_n));
         const double d_m = V + 40.0;
-        alpha_m = (std::fabs(d_m) < 1e-7) ? 1.0 : (0.1 * d_m) / (1.0 - exp(-0.1 * d_m));
+        alpha_m = (std::fabs(d_m) < 1e-7) ?
+                1.0 :
+                (0.1 * d_m) / (1.0 - exp(-0.1 * d_m));
         alpha_h = 0.07 * exp(-0.05 * (V + 65));
 
         beta_n = 0.125 * exp(-0.01125 * (V + 55));

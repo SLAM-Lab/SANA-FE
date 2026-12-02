@@ -886,7 +886,8 @@ void sanafe::SpikingChip::sim_format_run_summary(
     // Give a more detailed energy breakdown, as this is often useful
     out << "energy:\n";
     out << "  synapse: " << std::scientific << run_data.synapse_energy << "\n";
-    out << "  dendrite: " << std::scientific << run_data.dendrite_energy << "\n";
+    out << "  dendrite: " << std::scientific << run_data.dendrite_energy
+        << "\n";
     out << "  soma: " << std::scientific << run_data.soma_energy << "\n";
     out << "  network: " << std::scientific << run_data.network_energy << "\n";
     out << "  total: " << std::scientific << run_data.total_energy << "\n";
