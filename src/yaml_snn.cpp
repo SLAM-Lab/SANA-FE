@@ -969,8 +969,11 @@ void sanafe::description_parse_mapping(const ryml::Parser &parser,
     else
     {
         // No neuron given so map all neurons in the group
+        if (group.neurons.empty())
+        {
+            return;
+        }
         start_id = 0UL;
-        assert(!group.neurons.empty());
         end_id = group.neurons.size() - 1UL;
     }
 
@@ -1246,6 +1249,11 @@ ryml::NodeRef sanafe::yaml_serialize_neuron_group(ryml::NodeRef parent,
     // Add neurons
     auto neurons_node = group_node["neurons"];
     neurons_node.set_seq();
+
+    if (group.neurons.empty())
+    {
+        return group_node;
+    }
 
     // Group neurons with identical configurations to reduce output size
     std::vector<std::tuple<size_t, size_t>> neuron_runs;
