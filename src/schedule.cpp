@@ -2,7 +2,7 @@
 //  This work was produced under contract #2317831 to National Technology and
 //  Engineering Solutions of Sandia, LLC which is under contract
 //  No. DE-NA0003525 with the U.S. Department of Energy.
-// schedule.hpp: Schedule global order of messages on a neuromorphic chip
+// schedule.cpp: Schedule global order of messages on a neuromorphic chip
 //  The schedule then determines on-chip timing and predicts run-time.
 //  The scheduler maintains a priority queue of messages and accounts for
 //  message generation delays, receiving delays and network delays. Generation

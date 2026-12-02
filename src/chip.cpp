@@ -1622,7 +1622,6 @@ void sanafe::SpikingChip::sim_trace_record_spikes(
                 spike_trace_file << neuron.offset << ",";
                 spike_trace_file << timestep;
                 spike_trace_file << "\n";
-                spike_trace_file.flush();
             }
         }
     }
@@ -1759,7 +1758,6 @@ void sanafe::sim_trace_record_message(
     message_trace_file << m.min_hop_delay << ",";
     message_trace_file << m.messages_along_route;
     message_trace_file << "\n";
-    message_trace_file.flush();
 }
 
 std::vector<sanafe::NeuronAddress> sanafe::SpikingChip::get_spikes() const

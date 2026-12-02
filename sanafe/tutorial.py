@@ -117,7 +117,7 @@ def check_arch_exercise_3(arch_details):
     synapses = cores[0]["synapse"]
     if len(synapses) != 2:
         print(f"{RED_TEXT}Exercise 3: FAIL - Expected to see 2 synapse units, "
-              f"only found {len(synapses)}")
+              f"only found {len(synapses)}{DEFAULT_TEXT}")
     else:
         # Get the new soma unit
         synapse = synapses[0]
@@ -243,7 +243,7 @@ def check_exercise_api_2(snn):
     synapse_attributes = connections_out[0].synapse_attributes
     if (synapse_attributes.get("w") not in (3, 3.0) and
         synapse_attributes.get("weight") not in (3, 3.0)):
-        print(f"{RED_TEXT}Exercise 2: FAIL - in.0 weight should be 3{DEFAULT_TEXT}")
+        print(f"{RED_TEXT}Exercise 2: FAIL - in.1 weight should be 3{DEFAULT_TEXT}")
         return
 
     print(f"{GREEN_TEXT}Exercise 2: PASS{DEFAULT_TEXT}")
