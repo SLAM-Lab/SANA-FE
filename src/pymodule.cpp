@@ -1203,8 +1203,8 @@ PYBIND11_MODULE(sanafecpp, m)
                     pybind11::arg("log_spikes") = pybind11::none(),
                     pybind11::arg("log_potential") = pybind11::none(),
                     pybind11::arg("model_attributes") = pybind11::dict(),
-                    pybind11::arg("soma_attributes") = pybind11::dict(),
-                    pybind11::arg("dendrite_attributes") = pybind11::dict())
+                    pybind11::arg("dendrite_attributes") = pybind11::dict(),
+                    pybind11::arg("soma_attributes") = pybind11::dict())
             .def("connect_to_neuron", &pyconnect_to_neuron,
                     docstrings::neuron_connect_to_neuron_doc,
                     pybind11::arg("dest_neuron"),
@@ -1351,8 +1351,8 @@ PYBIND11_MODULE(sanafecpp, m)
             m, "MappedNeuron", docstrings::mapped_neuron_doc)
             .def("set_attributes", &pyset_attributes_mapped,
                     pybind11::arg("model_attributes") = pybind11::dict(),
-                    pybind11::arg("soma_attributes") = pybind11::dict(),
                     pybind11::arg("dendrite_attributes") = pybind11::dict(),
+                    pybind11::arg("soma_attributes") = pybind11::dict(),
                     pybind11::arg("log_spikes") = pybind11::none(),
                     docstrings::mapped_neuron_set_attributes_doc);
     pybind11::class_<sanafe::SpikingChip>(
