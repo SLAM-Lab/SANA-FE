@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional> // For std::reference_wrapper
+#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -219,6 +220,17 @@ void sanafe::Core::map_connection(const Connection &con,
 
     mapped_con.build_message_processing_pipeline();
     mapped_con.set_attributes(con.synapse_attributes);
+    std::map<std::string, ModelAttribute> dendrite_only_attributes;
+    for (const auto &[key, attribute] : con.dendrite_attributes)
+    {
+        // Only set attributes once, find the dendrite specific attributes that
+        //  weren't already forwarded
+        if (!attribute.forward_to_synapse)
+        {
+            dendrite_only_attributes[key] = attribute;
+        }
+    }
+    mapped_con.set_attributes(dendrite_only_attributes);
     TRACE2(CHIP, "Mapped connection to hw: %s\n",
             mapped_con.synapse_hw->name.c_str());
 }

@@ -42,5 +42,6 @@ network:
 
 mappings:
   - in.0..15: [core: 0.0]
-  - hidden.0..8: [core: 0.1]
-  - out.0: [core: 0.2]
+  # The edges into these groups set dendrite delays, so use the delay dendrite
+  - hidden.0..8: [core: 0.1, dendrite: loihi_dendrites_delay]
+  - out.0: [core: 0.2, dendrite: loihi_dendrites_delay]
