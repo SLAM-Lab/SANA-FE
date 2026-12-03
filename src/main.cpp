@@ -25,8 +25,17 @@
 int main(int argc, const char *argv[])
 {
     const std::vector<std::string> arg_vec = program_args_to_vector(argc, argv);
-    const OptionalProgramFlags optional_flags =
-            parse_command_line_flags(arg_vec);
+    OptionalProgramFlags optional_flags;
+    try
+    {
+        optional_flags = parse_command_line_flags(arg_vec);
+    }
+    catch ([[maybe_unused]] const std::invalid_argument &exc)
+    {
+        INFO("Usage: ./sim [-mnopstvNS] <arch description> "
+             "<network description> <timesteps>\n");
+        return 1;
+    }
     argc -= optional_flags.total_args_parsed;
     if (argc < RequiredProgramArgs::program_nargs)
     {

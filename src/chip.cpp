@@ -1916,8 +1916,11 @@ sanafe::TimingModel sanafe::parse_timing_model(
     }
     else
     {
-        INFO("Error: Timing model %s not recognized, default is 'detailed'.\n",
-                std::string(timing_model_str).c_str());
+        const std::string error = "Timing model '" +
+                std::string(timing_model_str) +
+                "' not recognized; use 'simple', 'detailed' or 'cycle'.";
+        INFO("Error: %s\n", error.c_str());
+        throw std::invalid_argument(error);
     }
 
     return timing_model;
