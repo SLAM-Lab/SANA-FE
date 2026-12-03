@@ -613,9 +613,11 @@ void sanafe::NeuronGroup::conv2d_create_and_configure_connection(Neuron &source,
         }
     }
 
-    TRACE1(NET, "%s.%zu->%s.%zu w=%d\n", source.parent_group_name.c_str(),
-            source.offset, dest.parent_group_name.c_str(), dest.offset,
-            (int) con.synapse_attributes["weight"]);
+    // Debug tracing must not insert or convert attributes
+    TRACE1(NET, "%s.%zu->%s.%zu (%zu synapse attributes)\n",
+            source.parent_group_name.c_str(), source.offset,
+            dest.parent_group_name.c_str(), dest.offset,
+            con.synapse_attributes.size());
 }
 
 void sanafe::NeuronGroup::connect_neurons_dense(NeuronGroup &dest_group,
