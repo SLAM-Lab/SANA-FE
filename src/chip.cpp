@@ -1424,10 +1424,13 @@ void sanafe::SpikingChip::sim_print_axon_summary() const noexcept
         }
     }
     INFO("Total cores: %zu\n", core_count);
-    INFO("Average in map count: %lf\n",
-            static_cast<double>(in_count) / core_count);
-    INFO("Average out map count: %lf\n",
-            static_cast<double>(out_count) / core_count);
+    if (core_count > 0)
+    {
+        INFO("Average in map count: %lf\n",
+                static_cast<double>(in_count) / core_count);
+        INFO("Average out map count: %lf\n",
+                static_cast<double>(out_count) / core_count);
+    }
 }
 
 void sanafe::SpikingChip::sim_allocate_axon(

@@ -63,10 +63,12 @@ std::string print_format_attributes(const std::map<std::string, std::any> &attr)
 #endif
 // NOLINTEND
 
+// Diagnostics go to stderr so stdout carries only results (e.g., the run
+//  summary YAML printed by the sim executable)
 // Conditional source info based on build configuration
 //NOLINTBEGIN
 #ifdef ENABLE_SOURCE_INFO
-    #define SOURCE_INFO() fprintf(stdout, "[%s:%d:%s()] ", __FILE__, __LINE__, __func__)
+    #define SOURCE_INFO() fprintf(stderr, "[%s:%d:%s()] ", __FILE__, __LINE__, __func__)
 #else
     #define SOURCE_INFO() ((void)0)
 #endif
@@ -76,27 +78,27 @@ std::string print_format_attributes(const std::map<std::string, std::any> &attr)
 #ifdef ENABLE_DEBUG_PRINTS
     #define INFO(...) do { \
         SOURCE_INFO(); \
-        fprintf(stdout, __VA_ARGS__); \
+        fprintf(stderr, __VA_ARGS__); \
     } while (0)
 
     #define TRACE1(category, ...) do { \
         if (DEBUG_LEVEL_##category >= 1) { \
             SOURCE_INFO(); \
-            fprintf(stdout, __VA_ARGS__); \
+            fprintf(stderr, __VA_ARGS__); \
         } \
     } while (0)
 
     #define TRACE2(category, ...) do { \
         if (DEBUG_LEVEL_##category >= 2) { \
             SOURCE_INFO(); \
-            fprintf(stdout, __VA_ARGS__); \
+            fprintf(stderr, __VA_ARGS__); \
         } \
     } while (0)
 
     #define TRACE3(category, ...) do { \
         if (DEBUG_LEVEL_##category >= 3) { \
             SOURCE_INFO(); \
-            fprintf(stdout, __VA_ARGS__); \
+            fprintf(stderr, __VA_ARGS__); \
         } \
     } while (0)
 #else
