@@ -77,11 +77,7 @@ void sanafe::MappedConnection::set_attributes(
         }
         if (!attribute_supported)
         {
-            const std::string error("Attribute '" + key +
-                    "' not supported by any message processing h/w unit. "
-                    "Mapping to h/w failed.");
-            INFO("Error: %s\n", error.c_str());
-            throw HardwareMappingError(error);
+            synapse_hw->warn_unsupported_attribute(key, "Connection");
         }
     }
 }
@@ -154,11 +150,11 @@ void sanafe::MappedNeuron::set_attributes(
         }
         if (!attribute_supported)
         {
-            const std::string error("Attribute '" + key +
-                    "' not supported by any neuron processing h/w unit. "
-                    "Mapping to h/w failed.");
-            INFO("Error: %s\n", error.c_str());
-            throw HardwareMappingError(error);
+            PipelineUnit *unit = (soma_hw != nullptr) ? soma_hw : dendrite_hw;
+            if (unit != nullptr)
+            {
+                unit->warn_unsupported_attribute(key, "Neuron");
+            }
         }
     }
 }

@@ -145,9 +145,9 @@ void sanafe::PipelineUnit::check_outputs(
 
 bool sanafe::PipelineUnit::check_attribute(const std::string &attribute_name)
 {
-    if (supported_attributes.find(attribute_name) ==
-                    supported_attributes.end() &&
-            (attribute_warnings < max_attribute_warnings))
+    const bool supported = (supported_attributes.find(attribute_name) !=
+            supported_attributes.end());
+    if (!supported && (attribute_warnings < max_attribute_warnings))
     {
         INFO("Warning: Attribute (%s) not supported by model: %s, may be "
              "ignored.\nEither remove this attribute from the SNN/Architecture "
@@ -156,6 +156,7 @@ bool sanafe::PipelineUnit::check_attribute(const std::string &attribute_name)
              "attribute in the constructor to suppress this warning. To "
              "disable these warnings, set max_attribute_warnings to 0\n",
                 attribute_name.c_str(), name.c_str());
+
         attribute_warnings++;
         if (attribute_warnings == max_attribute_warnings)
         {
@@ -164,10 +165,23 @@ bool sanafe::PipelineUnit::check_attribute(const std::string &attribute_name)
                  "rebuild and increase PipelineUnit::max_attribute_warnings\n",
                     max_attribute_warnings);
         }
-        return false;
     }
 
-    return true;
+    return supported;
+}
+
+void sanafe::PipelineUnit::warn_unsupported_attribute(
+        const std::string &attribute_name, const std::string &context)
+{
+    // Warn once per unit and attribute
+    if (unsupported_attributes_warned.insert(attribute_name).second)
+    {
+        INFO("Warning: %s attribute '%s' is not supported by any h/w unit it "
+             "was forwarded to (e.g., '%s', model: %s) and will be ignored. "
+             "Check the attribute name and the mapped h/w models.\n",
+                context.c_str(), attribute_name.c_str(), name.c_str(),
+                model.c_str());
+    }
 }
 
 std::string sanafe::PipelineUnit::get_attribute_help(

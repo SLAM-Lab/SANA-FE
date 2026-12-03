@@ -44,9 +44,7 @@ public:
     void reset() override;
     static inline const std::unordered_map<std::string, std::string> current_based_synapse_attributes{
         {"weight", "(float) Synaptic weight associated with connection."},
-        {"w", "(float) Synaptic weight associated with connection."},
-        {"delay", "(float) Time-steps that a spike is delayed."},
-        {"d", "(float) Time-steps that a spike is delayed."},
+        {"w", "(float) Synaptic weight associated with connection."}
     };
 
 private:
@@ -165,7 +163,11 @@ private:
 class MultiTapModel1D : public DendriteUnit
 {
 public:
-    MultiTapModel1D() { max_neurons = 1UL; }
+    MultiTapModel1D()
+    {
+        register_attributes(multitap_attributes);
+        max_neurons = 1UL;
+    }
     MultiTapModel1D(const MultiTapModel1D &copy) = default;
     MultiTapModel1D(MultiTapModel1D &&other) = default;
     ~MultiTapModel1D() override = default;
@@ -180,7 +182,8 @@ public:
     static inline const std::unordered_map<std::string, std::string> multitap_attributes{
             {"taps", "(int) Number of N dendritic 'taps' or compartments."},
             {"time_constants", "(list[float]) List of RC line time constants, one per tap."},
-            {"space_constants", "(list[float]) List of RC line space constants, N-1 in total."}
+            {"space_constants", "(list[float]) List of RC line space constants, N-1 in total."},
+            {"tap", "(int) Edge attribute: the tap a connection's current is added to."},
     };
 
 private:
@@ -253,6 +256,8 @@ public:
             {"force_potential", ""},
             {"leak_decay", "(float) Decay term applied every step: v[t+1] = bias + v[t]*leak_decay + u[t]"},
             {"log_u", "(bool) Record input current (u) for Loihi soma."},
+            {"input_decay", "(float) Decay factor applied to the input current each time-step."},
+            {"potential", "(float) Initial membrane potential."},
             {"noise", "(str) Noise source. Only file-based noise stream supported"},
             {"noise_bits", "(int) The number of noise bits simulated."},
             {"refractory_delay", "(int) The number of refractory steps after a spike, default=0."},
@@ -334,6 +339,8 @@ public:
         {"leak", "(float) Subtractive leak term applied every step"},
         {"leak_towards_zero", "(bool) Leak towards zero if true, leak away otherwise."},
         {"random_mask", "(int) Positive mask to apply to randomly generated noise."},
+        {"force_update", "(bool) Update the neuron every time-step."},
+        {"force_update_every_timestep", "(bool) Update the neuron every time-step."},
     };
 
 private:

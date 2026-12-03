@@ -122,6 +122,7 @@ public:
     void register_attributes(const std::set<std::string> &attribute_names);
     void register_attributes(const std::unordered_map<std::string, std::string> &attributes_with_descriptions);
     bool check_attribute(const std::string &attribute_name);
+    void warn_unsupported_attribute(const std::string &attribute_name, const std::string &context);
     std::vector<std::string> get_attributes() const;
     std::string get_attribute_help(const std::string &attribute_name) const;
 
@@ -161,6 +162,7 @@ public:
 
     // Warning counter (in case we get attributes we don't recognize)
     long int attribute_warnings{0L};
+    std::set<std::string> unsupported_attributes_warned;
     static constexpr long int max_attribute_warnings{0L}; // Disabled by default
 
     // Implementation flags, set whichever operations your derived unit supports
