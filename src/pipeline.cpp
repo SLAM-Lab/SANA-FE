@@ -133,11 +133,13 @@ void sanafe::PipelineUnit::check_outputs(
         throw std::runtime_error("Soma output; should return valid "
                                  "neuron state.");
     }
-    if (!implements_soma && (implements_synapse || implements_dendrite) &&
+    // Dendrites may legitimately have no current to pass on (e.g., all input
+    //  is delayed to a later time-step), but a synapse lookup must produce one
+    if (implements_synapse && !implements_dendrite && !implements_soma &&
             !result.current.has_value())
     {
-        throw std::runtime_error("Synaptic or dendritic output; should return "
-                                 "synaptic/dendritic current");
+        throw std::runtime_error("Synaptic output; should return synaptic "
+                                 "current");
     }
 }
 

@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <iostream>
@@ -626,6 +627,7 @@ double sanafe::SpikingChip::get_power() const noexcept
 void sanafe::SpikingChip::process_neurons(Timestep &ts)
 {
     auto core_list = cores();
+    std::exception_ptr error{nullptr};
 
     // Older versions of OpenMP don't support range-based for loops yet...
 #ifdef HAVE_OPENMP
@@ -634,25 +636,47 @@ void sanafe::SpikingChip::process_neurons(Timestep &ts)
     // NOLINTNEXTLINE(modernize-loop-convert)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
-        Core &core = core_list.at(idx);
-        for (MappedNeuron &n : core.neurons)
+        try
         {
-            process_neuron(ts, n);
-        }
+            Core &core = core_list.at(idx);
+            for (MappedNeuron &n : core.neurons)
+            {
+                process_neuron(ts, n);
+            }
 
-        // Account for any remaining neuron processing
-        const bool placeholder_event =
-                (core.next_message_generation_delay != 0.0);
-        if (placeholder_event)
-        {
-            const MappedNeuron &last_neuron = core.neurons.back();
-            Message placeholder =
-                    Message(placeholder_mid, *this, last_neuron, ts.timestep);
-            placeholder.generation_delay = core.next_message_generation_delay;
-            // Create a dummy placeholder message
-            auto &message_queue = ts.messages;
-            message_queue.at(core.id).push_back(std::move(placeholder));
+            // Account for any remaining neuron processing
+            const bool placeholder_event =
+                    (core.next_message_generation_delay != 0.0);
+            if (placeholder_event)
+            {
+                const MappedNeuron &last_neuron = core.neurons.back();
+                Message placeholder = Message(
+                        placeholder_mid, *this, last_neuron, ts.timestep);
+                placeholder.generation_delay =
+                        core.next_message_generation_delay;
+                // Create a dummy placeholder message
+                auto &message_queue = ts.messages;
+                message_queue.at(core.id).push_back(std::move(placeholder));
+            }
         }
+        catch (...)
+        {
+            // Exceptions cannot leave an OpenMP parallel region (doing so
+            //  calls std::terminate), so keep the first and rethrow it after
+#ifdef HAVE_OPENMP
+#pragma omp critical(sanafe_parallel_error)
+#endif
+            {
+                if (!error)
+                {
+                    error = std::current_exception();
+                }
+            }
+        }
+    }
+    if (error)
+    {
+        std::rethrow_exception(error);
     }
 }
 
@@ -674,6 +698,7 @@ void sanafe::SpikingChip::process_messages(Timestep &ts)
 
     // Now process all messages at receiving cores
     auto core_list = cores();
+    std::exception_ptr error{nullptr};
     // Older versions of OpenMP don't support range-based for loops yet
 #ifdef HAVE_OPENMP
 #pragma omp parallel for schedule(dynamic)
@@ -681,17 +706,38 @@ void sanafe::SpikingChip::process_messages(Timestep &ts)
     // NOLINTNEXTLINE(modernize-loop-convert)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
-        Core &core = core_list.at(idx);
-#ifdef HAVE_OPENMP
-        TRACE3(CHIP, "omp thread:%d\n", omp_get_thread_num());
-#endif
-        TRACE1(CHIP, "Processing %zu message(s) for cid:%zu\n",
-                core.messages_in.size(), core.id);
-        for (auto &m_ref : core.messages_in)
+        try
         {
-            Message &m = m_ref;
-            m.processing_delay += process_message(ts, core, m);
+            Core &core = core_list.at(idx);
+#ifdef HAVE_OPENMP
+            TRACE3(CHIP, "omp thread:%d\n", omp_get_thread_num());
+#endif
+            TRACE1(CHIP, "Processing %zu message(s) for cid:%zu\n",
+                    core.messages_in.size(), core.id);
+            for (auto &m_ref : core.messages_in)
+            {
+                Message &m = m_ref;
+                m.processing_delay += process_message(ts, core, m);
+            }
         }
+        catch (...)
+        {
+            // Exceptions cannot leave an OpenMP parallel region (doing so
+            //  calls std::terminate), so keep the first and rethrow it after
+#ifdef HAVE_OPENMP
+#pragma omp critical(sanafe_parallel_error)
+#endif
+            {
+                if (!error)
+                {
+                    error = std::current_exception();
+                }
+            }
+        }
+    }
+    if (error)
+    {
+        std::rethrow_exception(error);
     }
 }
 
@@ -982,51 +1028,73 @@ void sanafe::SpikingChip::forced_updates(const Timestep &ts)
     //  every time-step, regardless of whether it received inputs or not.
     //  Note that energy is accounted for, but latency is not considered here.
     auto core_list = cores();
+    std::exception_ptr error{nullptr};
 #ifdef HAVE_OPENMP
 #pragma omp parallel for schedule(dynamic)
 #endif
     // NOLINTNEXTLINE(modernize-loop-convert)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
-        Core &core = core_list.at(idx);
-        for (MappedConnection *con_ptr : core.connections_in)
+        try
         {
-            MappedConnection &con = *con_ptr;
-            if (con.synapse_hw->update_every_timestep)
+            Core &core = core_list.at(idx);
+            for (MappedConnection *con_ptr : core.connections_in)
             {
-                PipelineResult result = con.synapse_hw->update(
-                        con.mapped_synapse_hw_address, false, ts.timestep);
-                if (result.energy.has_value())
+                MappedConnection &con = *con_ptr;
+                if (con.synapse_hw->update_every_timestep)
                 {
-                    con.synapse_hw->energy += result.energy.value();
+                    PipelineResult result = con.synapse_hw->update(
+                            con.mapped_synapse_hw_address, false, ts.timestep);
+                    if (result.energy.has_value())
+                    {
+                        con.synapse_hw->energy += result.energy.value();
+                    }
+                    // Latency is not considered; as it isn't within
+                    //  either neuron processing or message processing
                 }
-                // Latency is not considered; as it isn't within
-                //  either neuron processing or message processing
+            }
+            for (MappedNeuron &n : core.neurons)
+            {
+                if (n.dendrite_hw->update_every_timestep)
+                {
+                    sanafe::PipelineResult result =
+                            n.dendrite_hw->update(n.mapped_dendrite_hw_address,
+                                    std::nullopt, std::nullopt, ts.timestep);
+                    if (core.pipeline_config.buffer_position ==
+                            buffer_before_soma_unit)
+                    {
+                        core.timestep_buffer.at(n.mapped_offset_within_core)
+                                .current = result.current;
+                    }
+                    if (result.energy.has_value())
+                    {
+                        n.dendrite_hw->energy += result.energy.value();
+                    }
+                    // Latency is not considered; as it isn't within
+                    //  either neuron processing or message processing
+                }
+                // Note that soma updates will always be handled in the neuron
+                //  processing loop and so don't need to be supported here
             }
         }
-        for (MappedNeuron &n : core.neurons)
+        catch (...)
         {
-            if (n.dendrite_hw->update_every_timestep)
+            // Exceptions cannot leave an OpenMP parallel region (doing so
+            //  calls std::terminate), so keep the first and rethrow it after
+#ifdef HAVE_OPENMP
+#pragma omp critical(sanafe_parallel_error)
+#endif
             {
-                sanafe::PipelineResult result =
-                        n.dendrite_hw->update(n.mapped_dendrite_hw_address,
-                                std::nullopt, std::nullopt, ts.timestep);
-                if (core.pipeline_config.buffer_position ==
-                        buffer_before_soma_unit)
+                if (!error)
                 {
-                    core.timestep_buffer.at(n.mapped_offset_within_core)
-                            .current = result.current;
+                    error = std::current_exception();
                 }
-                if (result.energy.has_value())
-                {
-                    n.dendrite_hw->energy += result.energy.value();
-                }
-                // Latency is not considered; as it isn't within
-                //  either neuron processing or message processing
             }
-            // Note that soma updates will always be handled in the neuron
-            //  processing loop and so don't need to be supported here
         }
+    }
+    if (error)
+    {
+        std::rethrow_exception(error);
     }
 }
 
