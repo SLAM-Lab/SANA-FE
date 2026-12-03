@@ -87,6 +87,14 @@ std::map<std::string, create_hw *>
 using DlHandlePtr = std::unique_ptr<void, sanafe::DlHandleDeleter>;
 std::unordered_map<std::string, DlHandlePtr>
         plugin_handles; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+// Cache plugins using the key format <library_path::model_name> to avoid
+//  collisions when two libraries have the same model names
+std::string plugin_cache_key(
+        const std::string &model_name, const std::filesystem::path &plugin_path)
+{
+    return plugin_path.lexically_normal().string() + "::" + model_name;
+}
 } // anonymous namespace
 
 void sanafe::DlHandleDeleter::operator()(void *handle) const
@@ -105,7 +113,8 @@ void sanafe::plugin_init_hw(
     // Load the soma library
     INFO("Loading plugin:%s\n", plugin_path.string().c_str());
     void *hw = plugin_dlopen(plugin_path.string().c_str());
-    plugin_handles[model_name] = DlHandlePtr(hw);
+    const std::string key = plugin_cache_key(model_name, plugin_path);
+    plugin_handles[key] = DlHandlePtr(hw);
     if (hw == nullptr)
     {
         INFO("Error: Couldn't load library %s\n", plugin_path.string().c_str());
@@ -125,7 +134,7 @@ void sanafe::plugin_init_hw(
                 plugin_path.string().c_str(), plugin_dlerror().c_str());
         throw std::runtime_error("Error: Could not load plugin symbol.\n");
     }
-    plugin_create_hw[model_name] = create_func;
+    plugin_create_hw[key] = create_func;
     INFO("Loaded plugin symbols for %s.\n", model_name.c_str());
 }
 
@@ -138,10 +147,11 @@ std::shared_ptr<sanafe::PipelineUnit> sanafe::plugin_get_hw(
     }
 
     TRACE1(PLUGINS, "Getting model:%s\n", model_name.c_str());
-    if (plugin_create_hw.count(model_name) == 0)
+    const std::string key = plugin_cache_key(model_name, plugin_path);
+    if (plugin_create_hw.count(key) == 0)
     {
         plugin_init_hw(model_name, plugin_path);
     }
 
-    return std::shared_ptr<PipelineUnit>(plugin_create_hw[model_name]());
+    return std::shared_ptr<PipelineUnit>(plugin_create_hw.at(key)());
 }
