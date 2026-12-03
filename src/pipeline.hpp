@@ -464,21 +464,15 @@ inline sanafe::PipelineResult sanafe::PipelineUnit::process_synapse_input(
         const Timestep &ts, const MappedNeuron & /*n*/,
         std::optional<MappedConnection *> con, const PipelineResult & /*input*/)
 {
-    bool read = false;
-    size_t synapse_address = 0UL;
-
-    if (!con.has_value())
+    if (!con.has_value() || (con.value() == nullptr))
     {
-        INFO("Pipeline warning, didn't receive "
-             "synaptic connection info. Check that no h/w unit is being "
-             "invoked before this one in the pipeline.");
+        // The output stage needs the connection to look up default costs
+        throw std::logic_error("Synapse unit '" + name +
+                "' invoked without connection info. Check that no h/w unit "
+                "is being invoked before this one in the pipeline.");
     }
-    else
-    {
-        synapse_address = con.value()->mapped_synapse_hw_address;
-        read = true;
-    }
-    PipelineResult output = update(synapse_address, read, ts.timestep);
+    const size_t synapse_address = con.value()->mapped_synapse_hw_address;
+    PipelineResult output = update(synapse_address, true, ts.timestep);
     ++spikes_processed;
 
     return output;
