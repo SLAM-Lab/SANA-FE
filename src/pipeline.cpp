@@ -87,6 +87,17 @@ size_t sanafe::PipelineUnit::add_connection(MappedConnection &con)
 
 size_t sanafe::PipelineUnit::add_neuron()
 {
+    if (max_neurons.has_value() &&
+            (static_cast<size_t>(neuron_count) >= max_neurons.value()))
+    {
+        const std::string error = "H/w unit '" + name + "' (model: " + model +
+                ") supports at most " + std::to_string(max_neurons.value()) +
+                " neuron(s). Map each neuron to its own unit, e.g., by "
+                "defining a replicated unit such as '" +
+                name + "[0..N]'.";
+        INFO("Error: %s\n", error.c_str());
+        throw HardwareMappingError(error);
+    }
     neuron_count++;
     is_used = true;
 

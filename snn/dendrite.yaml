@@ -10,7 +10,6 @@ network:
   name: dendrite_example_network
   groups:
     - name: inputs
-      attributes: {soma_hw_name: dummy_input}
       neurons:
         - 0: {spikes: [0,0]}
         - 1: {}
@@ -25,7 +24,8 @@ network:
     - inputs.1 -> dendrite.0: {weight: 10, tap: 1}
     - inputs.2 -> dendrite.0: {weight: 10, tap: 2}
 mappings:
-  - dendrite.0: {core: 0.0}
-  - inputs.0: {core: 0.0}
-  - inputs.1: {core: 0.0}
-  - inputs.2: {core: 0.0}
+  # Input and multi-tap units hold one neuron each, so give every neuron its own
+  - dendrite.0: {core: 0.0, dendrite: "dendrite[0]"}
+  - inputs.0: {core: 0.0, soma: "dummy_input[0]", dendrite: "dendrite[1]"}
+  - inputs.1: {core: 0.0, soma: "dummy_input[1]", dendrite: "dendrite[2]"}
+  - inputs.2: {core: 0.0, soma: "dummy_input[2]", dendrite: "dendrite[3]"}

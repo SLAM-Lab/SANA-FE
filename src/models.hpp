@@ -165,7 +165,7 @@ private:
 class MultiTapModel1D : public DendriteUnit
 {
 public:
-    MultiTapModel1D() = default;
+    MultiTapModel1D() { max_neurons = 1UL; }
     MultiTapModel1D(const MultiTapModel1D &copy) = default;
     MultiTapModel1D(MultiTapModel1D &&other) = default;
     ~MultiTapModel1D() override = default;
@@ -347,7 +347,11 @@ private:
 class InputModel : public SomaUnit
 {
 public:
-    InputModel() : gen(++instance_counter) { register_attributes(input_attributes); }
+    InputModel() : gen(++instance_counter)
+    {
+        register_attributes(input_attributes);
+        max_neurons = 1UL; // Spike train and counters are per unit
+    }
     InputModel(const InputModel &copy) = delete; // Because of random_device
     InputModel(InputModel &&other) = delete; // Because of random_device
     ~InputModel() override = default;

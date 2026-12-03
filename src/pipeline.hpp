@@ -155,6 +155,8 @@ public:
 
     // Mapped neuron and connection counts
     long int neuron_count{0L};
+    // Models that keep a single neuron's state set this to 1
+    std::optional<size_t> max_neurons{std::nullopt};
     long int connection_count{0L};
 
     // Warning counter (in case we get attributes we don't recognize)
