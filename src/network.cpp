@@ -240,6 +240,31 @@ void sanafe::NeuronGroup::connect_neurons_sparse(NeuronGroup &dest_group,
                 &attribute_lists,
         const std::vector<std::pair<size_t, size_t>> &source_dest_id_pairs)
 {
+    // Sanity check attribute dimensions first
+    for (const auto &[key, value_list] : attribute_lists)
+    {
+        if (value_list.size() != source_dest_id_pairs.size())
+        {
+            INFO("Error: Length of attribute list != "
+                 "number of defined edges. (%zu!=%zu).\n",
+                    value_list.size(), source_dest_id_pairs.size());
+            throw std::invalid_argument("Error: Length of attribute list != "
+                                        "number of defined edges.");
+        }
+    }
+    for (const auto &[source_id, dest_id] : source_dest_id_pairs)
+    {
+        if ((source_id >= neurons.size()) ||
+                (dest_id >= dest_group.neurons.size()))
+        {
+            INFO("Error: Edge %zu->%zu out of range (%zu->%zu neurons).\n",
+                    source_id, dest_id, neurons.size(),
+                    dest_group.neurons.size());
+            throw std::invalid_argument("Error: Neuron id is out of range.");
+        }
+    }
+
+    // Sanity checks passed so now create edges by connecting neurons
     size_t edge_idx = 0UL;
     for (auto [source_id, dest_id] : source_dest_id_pairs)
     {
@@ -318,6 +343,21 @@ void sanafe::NeuronGroup::connect_neurons_conv2d(NeuronGroup &dest_group,
     // 1. Setup phase
     const auto dims = conv2d_calculate_dimensions(convolution);
     conv2d_validate_neuron_counts(dest_group, dims);
+    const size_t filter_size = static_cast<size_t>(convolution.kernel_height) *
+            static_cast<size_t>(convolution.kernel_width) *
+            static_cast<size_t>(convolution.input_channels) *
+            static_cast<size_t>(convolution.kernel_count);
+    for (const auto &[key, attribute_list] : attribute_lists)
+    {
+        if (attribute_list.size() < filter_size)
+        {
+            INFO("Error: Not enough entries defined for attribute %s "
+                 "(%zu<%zu)\n",
+                    key.c_str(), attribute_list.size(), filter_size);
+            throw std::invalid_argument(
+                    "Not enough entries defined for attribute");
+        }
+    }
 
     // 2. Connection phase - Create the convolutional connections for each
     //  output neuron
@@ -582,6 +622,19 @@ void sanafe::NeuronGroup::connect_neurons_dense(NeuronGroup &dest_group,
         const std::map<std::string, std::vector<ModelAttribute>>
                 &attribute_lists)
 {
+    const size_t edge_count = neurons.size() * dest_group.neurons.size();
+    for (const auto &[key, attribute_list] : attribute_lists)
+    {
+        if (attribute_list.size() < edge_count)
+        {
+            INFO("Error: Not enough entries defined for attribute:%s "
+                 "(actual:%zu expected:%zu)\n",
+                    key.c_str(), attribute_list.size(), edge_count);
+            throw std::invalid_argument(
+                    "Not enough entries defined for attribute");
+        }
+    }
+
     for (size_t source_index = 0UL; source_index < neurons.size();
             ++source_index)
     {
