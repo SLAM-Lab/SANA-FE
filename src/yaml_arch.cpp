@@ -436,8 +436,8 @@ void sanafe::description_parse_tile_section_yaml(const ryml::Parser &parser,
 
 namespace
 {
-void yaml_set_optional_value(const ryml::ConstNodeRef node,
-        const std::string &key, double &value)
+void yaml_set_optional_value(
+        const ryml::ConstNodeRef node, const std::string &key, double &value)
 {
     value = sanafe::yaml_optional_field<double>(node, key).value_or(value);
 }
@@ -473,8 +473,8 @@ sanafe::SyncMetrics yaml_parse_sync_metrics(const ryml::Parser &parser,
         throw sanafe::YamlDescriptionParsingError(
                 name + " must be a map", parser, node);
     }
-    metrics.per_tile = sanafe::yaml_parse_tile_cost(
-            parser, node.find_child("per_tile"));
+    metrics.per_tile =
+            sanafe::yaml_parse_tile_cost(parser, node.find_child("per_tile"));
     yaml_set_optional_value(node, "per_sending_core", metrics.per_sending_core);
     yaml_set_optional_value(
             node, "per_receiving_core", metrics.per_receiving_core);
@@ -528,8 +528,7 @@ sanafe::description_parse_noc_configuration_yaml(
 
     const auto latency = noc_attributes.find_child("latency_sync");
     const bool latency_metrics = !latency.invalid() && latency.is_map() &&
-            (latency.num_children() == 0 ||
-                    latency.has_child("per_tile") ||
+            (latency.num_children() == 0 || latency.has_child("per_tile") ||
                     latency.has_child("per_sending_core") ||
                     latency.has_child("per_receiving_core") ||
                     latency.has_child("per_message_sent") ||
@@ -605,8 +604,7 @@ sanafe::LookupTable<double> sanafe::yaml_parse_tile_cost(
 sanafe::SyncProtocol sanafe::yaml_parse_sync_protocol(
         const std::string_view &sync_protocol_str)
 {
-    sanafe::SyncProtocol sync_protocol{
-            sanafe::SyncProtocol::sync_barrier};
+    sanafe::SyncProtocol sync_protocol{sanafe::SyncProtocol::sync_barrier};
 
     if (sync_protocol_str == "clock")
     {

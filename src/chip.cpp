@@ -780,14 +780,15 @@ void sanafe::SpikingChip::process_neurons(Timestep &ts)
                 const PipelineResult result = unit.begin_timestep(ts.timestep);
                 unit.energy += result.energy.value_or(0.0);
                 unit.latency += result.latency.value_or(0.0);
-                core.next_message_generation_delay += result.latency.value_or(0.0);
+                core.next_message_generation_delay +=
+                        result.latency.value_or(0.0);
             }
 
             // Per-spike updates, i.e., synapse and dendrite ops
             if (!core.message_buffer.empty())
             {
-                for (size_t stage = get_buffer_stage(core); stage <= dendrite_stage;
-                        ++stage)
+                for (size_t stage = get_buffer_stage(core);
+                        stage <= dendrite_stage; ++stage)
                 {
                     process_message(ts, core, stage, false);
                 }
@@ -797,8 +798,8 @@ void sanafe::SpikingChip::process_neurons(Timestep &ts)
             // Per-neuron updates
             const size_t first_neuron_processing_stage =
                     std::max(get_buffer_stage(core), dendrite_stage);
-            for (size_t stage = first_neuron_processing_stage; stage <= soma_stage;
-                    ++stage)
+            for (size_t stage = first_neuron_processing_stage;
+                    stage <= soma_stage; ++stage)
             {
                 process_neuron(ts, core, stage, first_neuron_processing_stage);
             }

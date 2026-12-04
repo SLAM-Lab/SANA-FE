@@ -175,7 +175,6 @@ void sanafe::NeuroScaleSynapseModel::track_connection(
     axon_of_synapse[synapse_address] = src_neuron_id;
     neuron_ids.push_back(src_neuron_id);
     neuron_ids_sorted = false;
-
 }
 
 size_t sanafe::NeuroScaleSynapseModel::generate_default_axon_ids(

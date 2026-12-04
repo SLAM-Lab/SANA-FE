@@ -760,8 +760,8 @@ pybind11::dict pysim(sanafe::SpikingChip *self, const long int timesteps,
     scheduler.sync_protocol = self->sync_protocol;
     scheduler.max_steps_async = self->max_steps_async;
 
-    scheduler.core_timing_histories.resize(
-            scheduler.core_count, scheduler.max_steps_async); // Tadv in Neuroscale
+    scheduler.core_timing_histories.resize(scheduler.core_count,
+            scheduler.max_steps_async); // Tadv in Neuroscale
     scheduler.core_fan_in.resize(scheduler.core_count);
     scheduler.core_fan_out.resize(scheduler.core_count);
     scheduler.core_sync_costs.resize(scheduler.core_count);

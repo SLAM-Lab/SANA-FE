@@ -81,7 +81,8 @@ inline void plugin_dlclose(void *handle)
 //  now, use a couple of global maps (ignoring any clang lint warnings).
 //  Probably not the cleanest or most modern, but it works and should be self-
 //  contained in this file.
-std::mutex plugin_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::mutex
+        plugin_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 std::map<std::string, create_hw *>
         plugin_create_hw; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 std::map<std::string, destroy_hw *>
@@ -167,9 +168,9 @@ std::shared_ptr<sanafe::PipelineUnit> sanafe::plugin_get_hw(
     std::shared_ptr<void> lib_handle = plugin_handles.at(key);
     destroy_hw *destroy_func = plugin_destroy_hw.at(key);
     PipelineUnit *raw_unit = plugin_create_hw.at(key)();
-    return std::shared_ptr<PipelineUnit>(
-            raw_unit, [lib_handle = std::move(lib_handle), destroy_func](
-                              PipelineUnit *unit) {
+    return std::shared_ptr<PipelineUnit>(raw_unit,
+            [lib_handle = std::move(lib_handle), destroy_func](
+                    PipelineUnit *unit) {
                 if (destroy_func != nullptr)
                 {
                     destroy_func(unit);
