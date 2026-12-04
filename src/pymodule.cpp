@@ -446,6 +446,39 @@ std::unique_ptr<sanafe::CoreConfiguration> pyconstruct_core(std::string name,
             name, core_address, pipeline_config);
 }
 
+std::map<std::string, sanafe::ModelAttribute> merge_neuron_attributes(
+        const pybind11::dict &model_attributes,
+        const pybind11::dict &dendrite_specific_attributes,
+        const pybind11::dict &soma_specific_attributes)
+{
+    // Merge neuron attributes, allowing unit-specific attributes to override
+    //  shared ones. Don't allow unit-specific attributes to be defined for
+    //  both units, since they should just be defined at the top level.
+    std::map<std::string, sanafe::ModelAttribute> merged =
+            pydict_to_model_attributes(model_attributes);
+    const auto dendrite_only = pydict_to_model_attributes(
+            dendrite_specific_attributes, false, true, false);
+    for (const auto &[key, attribute] : dendrite_only)
+    {
+        merged[key] = attribute;
+    }
+    const auto soma_only = pydict_to_model_attributes(
+            soma_specific_attributes, false, false, true);
+    for (const auto &[key, attribute] : soma_only)
+    {
+        if (dendrite_only.count(key) > 0)
+        {
+            throw std::invalid_argument("Attribute '" + key +
+                    "' is given in both dendrite_attributes and "
+                    "soma_attributes; give it in model_attributes to set it "
+                    "for both units");
+        }
+        merged[key] = attribute;
+    }
+
+    return merged;
+}
+
 void pyset_attributes(sanafe::Neuron *self,
         std::optional<std::string> soma_hw_name,
         std::optional<std::string> default_synapse_hw_name,
@@ -463,14 +496,8 @@ void pyset_attributes(sanafe::Neuron *self,
     neuron_template.log_spikes = log_spikes;
     neuron_template.log_potential = log_potential;
 
-    auto parsed = pydict_to_model_attributes(model_attributes);
-    neuron_template.model_attributes.insert(parsed.begin(), parsed.end());
-    parsed = pydict_to_model_attributes(
-            dendrite_specific_attributes, false, true, false);
-    neuron_template.model_attributes.insert(parsed.begin(), parsed.end());
-    parsed = pydict_to_model_attributes(
-            soma_specific_attributes, false, false, true);
-    neuron_template.model_attributes.insert(parsed.begin(), parsed.end());
+    neuron_template.model_attributes = merge_neuron_attributes(model_attributes,
+            dendrite_specific_attributes, soma_specific_attributes);
 
     TRACE1(PYMODULE, "Setting neuron attributes\n");
 #if (DEBUG_LEVEL_PYMODULE > 0)
@@ -487,16 +514,9 @@ void pyset_attributes_mapped(sanafe::MappedNeuron *self,
         pybind11::dict dendrite_specific_attributes,
         pybind11::dict soma_specific_attributes, std::optional<bool> log_spikes)
 {
-    std::map<std::string, sanafe::ModelAttribute> converted_attributes;
-
-    auto parsed = pydict_to_model_attributes(model_attributes);
-    converted_attributes.insert(parsed.begin(), parsed.end());
-    parsed = pydict_to_model_attributes(
-            dendrite_specific_attributes, false, true, false);
-    converted_attributes.insert(parsed.begin(), parsed.end());
-    parsed = pydict_to_model_attributes(
-            soma_specific_attributes, false, false, true);
-    converted_attributes.insert(parsed.begin(), parsed.end());
+    const std::map<std::string, sanafe::ModelAttribute> converted_attributes =
+            merge_neuron_attributes(model_attributes,
+                    dendrite_specific_attributes, soma_specific_attributes);
 
     TRACE1(PYMODULE, "Setting neuron attributes\n");
 #if (DEBUG_LEVEL_PYMODULE > 0)
