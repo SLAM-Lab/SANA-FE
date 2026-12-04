@@ -182,13 +182,14 @@ void sanafe::SpikingChip::clear_hw()
                 hw->neuron_count = 0;
                 hw->connection_count = 0;
                 hw->is_used = false;
-                (*hw).reset();
+                (*hw).clear();
             }
         }
     }
 
     mapped_neuron_groups.clear();
     total_neurons_mapped = 0UL;
+    total_timesteps = 0L;
 }
 
 void sanafe::SpikingChip::map_neurons(const SpikingNetwork &net)
@@ -607,6 +608,7 @@ void sanafe::SpikingChip::reset()
             neuron.status = neuron_state_unset;
         }
     }
+    total_timesteps = 0L;
 }
 
 void sanafe::SpikingChip::retire_timestep(const Timestep &ts)

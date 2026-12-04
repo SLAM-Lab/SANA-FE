@@ -376,6 +376,7 @@ void sanafe::MultiTapModel1D::reset()
 {
     tap_voltages.assign(tap_voltages.size(), 0.0);
     next_voltages.assign(next_voltages.size(), 0.0);
+    timesteps_simulated = 0L;
 }
 
 // **** Soma hardware unit models ****
@@ -620,6 +621,8 @@ void sanafe::LoihiLifModel::reset()
     {
         cx.input_current = 0.0;
         cx.potential = 0.0;
+        cx.refractory_count = 0;
+        cx.timesteps_simulated = 0L;
     }
 }
 

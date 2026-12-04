@@ -42,6 +42,7 @@ public:
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_edge(size_t synapse_address, const std::string &attribute_name, const ModelAttribute &param) override;
     void reset() override;
+    void clear() override { weights.clear(); }
     static inline const std::unordered_map<std::string, std::string> current_based_synapse_attributes{
         {"weight", "(float) Synaptic weight associated with connection."},
         {"w", "(float) Synaptic weight associated with connection."}
@@ -72,7 +73,8 @@ public:
     PipelineResult update(size_t neuron_address, std::optional<double> current, std::optional<size_t> synapse_address, long int simulation_time) override;
     void reset() override
     {
-        accumulated_charges = std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt);
+        accumulated_charges.assign(accumulated_charges.size(), std::nullopt);
+        timesteps_simulated.assign(timesteps_simulated.size(), 0L);
     }
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_neuron(size_t /*neuron_address*/, const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
@@ -122,11 +124,17 @@ public:
     PipelineResult update(size_t neuron_address, std::optional<double> current, std::optional<size_t> synapse_address, long int simulation_time) override;
     void reset() override
     {
-        accumulated_charges = std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt);
+        accumulated_charges.assign(accumulated_charges.size(), std::nullopt);
+        timesteps_simulated.assign(timesteps_simulated.size(), 0L);
         for (auto &accumulator : next_accumulated_charges)
         {
-            accumulator = std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt);
+            accumulator.assign(accumulator.size(), std::nullopt);
         }
+    }
+    void clear() override
+    {
+        reset();
+        delays.clear();
     }
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_neuron(size_t /*neuron_address*/, const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
@@ -179,6 +187,7 @@ public:
     void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) override;
     void set_attribute_edge(size_t synapse_address, const std::string &attribute_name, const ModelAttribute &param) override;
     void reset() override;
+    void clear() override { reset(); synapse_to_tap.clear(); }
     static inline const std::unordered_map<std::string, std::string> multitap_attributes{
             {"taps", "(int) Number of N dendritic 'taps' or compartments."},
             {"time_constants", "(list[float]) List of RC line time constants, one per tap."},
@@ -214,6 +223,10 @@ public:
     void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) override;
     PipelineResult update(size_t neuron_address, std::optional<double> current_in, long int simulation_time) override;
     void reset() override;
+    void clear() override
+    {
+        compartments.assign(loihi_max_compartments, LoihiCompartment{});
+    }
     double get_potential(const size_t neuron_address) override
     {
         return compartments[neuron_address].potential;
@@ -306,6 +319,10 @@ public:
     PipelineResult update(size_t neuron_address,
             std::optional<double> current_in, long int simulation_time) override;
     void reset() override;
+    void clear() override
+    {
+        neurons.assign(truenorth_max_neurons, TrueNorthNeuron{});
+    }
     double get_potential(const size_t neuron_address) override
     {
         return neurons[neuron_address].potential;

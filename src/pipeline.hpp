@@ -81,6 +81,7 @@ public:
     virtual void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) = 0;
     virtual void set_attribute_edge(size_t synapse_address, const std::string &attribute_name, const ModelAttribute &param) = 0;
     virtual void reset() = 0;
+    virtual void clear() { reset(); }
 
     // Optional virtual functions
     // The user of this class must implement the interfaces they wish to support
