@@ -190,3 +190,8 @@ extern "C" sanafe::PipelineUnit *create_hodgkin_huxley()
     TRACE1(MODELS, "Creating HH soma instance\n");
     return (sanafe::PipelineUnit *) new HodgkinHuxley();
 }
+
+extern "C" void destroy_hodgkin_huxley(sanafe::PipelineUnit *unit)
+{
+    delete unit;
+}
