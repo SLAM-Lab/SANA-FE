@@ -238,7 +238,7 @@ std::string sanafe::SpikingNetwork::info() const
 void sanafe::NeuronGroup::sparse_validate_args(NeuronGroup &dest_group,
         const std::map<std::string, std::vector<ModelAttribute>>
                 &attribute_lists,
-        const std::vector<std::pair<size_t, size_t>> &source_dest_id_pairs)
+        const std::vector<std::pair<size_t, size_t>> &source_dest_id_pairs) const
 {
     for (const auto &[key, value_list] : attribute_lists)
     {
