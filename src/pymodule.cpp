@@ -1338,7 +1338,11 @@ PYBIND11_MODULE(sanafecpp, m)
             .def_readonly("axon_in", &sanafe::CoreConfiguration::axon_in)
             .def_readonly(
                     "pipeline_hw", &sanafe::CoreConfiguration::pipeline_hw)
-            .def_readonly("axon_out", &sanafe::CoreConfiguration::axon_out);
+            .def_readonly("axon_out", &sanafe::CoreConfiguration::axon_out)
+            .def_property_readonly("max_neurons_supported",
+                    [](const sanafe::CoreConfiguration &core) {
+                        return core.pipeline.max_neurons_supported;
+                    });
     // Various core components
     pybind11::class_<sanafe::AxonInPowerMetrics>(m, "AxonInPowerMetrics")
             .def_readonly("energy_message_in",

@@ -59,7 +59,6 @@ class sanafe_Backend(Backend):
         """
         Assigns neurons to cores based on capacity and hardware compatibility.
         """
-        max_neurons_per_core = 1024
         cores = self.arch.cores()
         total_cores = len(cores)
         neurons_per_core = {i: 0 for i in range(total_cores)}
@@ -67,7 +66,8 @@ class sanafe_Backend(Backend):
         current_core_id = 0
         # We assume self.node_map contains {fugu_id: sanafe_neuron_object}
         for fugu_node_id, neuron in self.node_map.items():
-            if neurons_per_core[current_core_id] >= max_neurons_per_core:
+            if (neurons_per_core[current_core_id] >=
+                    cores[current_core_id].max_neurons_supported):
                 # There is space in the core
                 current_core_id += 1
                 assert current_core_id < total_cores
