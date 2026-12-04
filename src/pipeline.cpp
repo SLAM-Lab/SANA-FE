@@ -171,7 +171,8 @@ bool sanafe::PipelineUnit::check_attribute(const std::string &attribute_name)
 }
 
 void sanafe::PipelineUnit::warn_unsupported_attribute(
-        const std::string &attribute_name, const std::string &context)
+        const std::string &attribute_name,
+        [[maybe_unused]] const std::string &context)
 {
     // Warn once per unit and attribute
     if (unsupported_attributes_warned.insert(attribute_name).second)
