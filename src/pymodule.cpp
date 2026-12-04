@@ -1233,7 +1233,7 @@ PYBIND11_MODULE(sanafecpp, m)
             // Expose edges_out as a property
             .def_property_readonly("edges_out",
                     [](const PyNeuronRef &ref)
-                            -> const std::vector<sanafe::Connection> & {
+                            -> std::vector<sanafe::Connection> {
                         return ref.edges_out();
                     });
     pybind11::class_<PyNeuronRefIterator>(m, "NeuronRefIterator")
