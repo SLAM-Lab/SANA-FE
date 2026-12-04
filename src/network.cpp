@@ -235,12 +235,11 @@ std::string sanafe::SpikingNetwork::info() const
     return "sanafe::Network(groups=" + std::to_string(groups.size()) + ")";
 }
 
-void sanafe::NeuronGroup::connect_neurons_sparse(NeuronGroup &dest_group,
+void sanafe::NeuronGroup::sparse_validate_args(NeuronGroup &dest_group,
         const std::map<std::string, std::vector<ModelAttribute>>
                 &attribute_lists,
         const std::vector<std::pair<size_t, size_t>> &source_dest_id_pairs)
 {
-    // Sanity check attribute dimensions first
     for (const auto &[key, value_list] : attribute_lists)
     {
         if (value_list.size() != source_dest_id_pairs.size())
@@ -263,8 +262,15 @@ void sanafe::NeuronGroup::connect_neurons_sparse(NeuronGroup &dest_group,
             throw std::invalid_argument("Error: Neuron id is out of range.");
         }
     }
+}
 
-    // Sanity checks passed so now create edges by connecting neurons
+void sanafe::NeuronGroup::connect_neurons_sparse(NeuronGroup &dest_group,
+        const std::map<std::string, std::vector<ModelAttribute>>
+                &attribute_lists,
+        const std::vector<std::pair<size_t, size_t>> &source_dest_id_pairs)
+{
+    sparse_validate_args(dest_group, attribute_lists, source_dest_id_pairs);
+
     size_t edge_idx = 0UL;
     for (auto [source_id, dest_id] : source_dest_id_pairs)
     {
@@ -290,15 +296,6 @@ void sanafe::NeuronGroup::connect_neurons_sparse(NeuronGroup &dest_group,
         // Create attributes map for this neuron
         for (const auto &[key, value_list] : attribute_lists)
         {
-            if (value_list.size() != source_dest_id_pairs.size())
-            {
-                INFO("Error: Length of attribute list != "
-                     "number of defined edges. (%zu!=%zu).\n",
-                        value_list.size(), source_dest_id_pairs.size());
-                throw std::invalid_argument(
-                        "Error: Length of attribute list != "
-                        "number of defined edges.");
-            }
             const ModelAttribute &attribute = value_list.at(edge_idx);
             if (attribute.forward_to_synapse)
             {
@@ -652,14 +649,6 @@ void sanafe::NeuronGroup::connect_neurons_dense(NeuronGroup &dest_group,
             Connection &con = source.edges_out.at(con_idx);
             for (const auto &[key, attribute_list] : attribute_lists)
             {
-                if (attribute_list.size() <= list_index)
-                {
-                    INFO("Error: Not enough entries defined for attribute:%s "
-                         "(actual:%zu idx:%zu)\n",
-                            key.c_str(), attribute_list.size(), list_index);
-                    throw std::invalid_argument(
-                            "Not enough entries defined for attribute");
-                }
                 const ModelAttribute &attribute = attribute_list.at(list_index);
                 if (attribute.forward_to_synapse)
                 {

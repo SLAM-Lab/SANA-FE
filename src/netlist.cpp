@@ -20,6 +20,7 @@
 #include <variant>
 #include <vector>
 
+#include <c4/substr.hpp>
 #include <c4/yml/emit_container.hpp>
 
 #include <ryml.hpp> // NOLINT(misc-include-cleaner)

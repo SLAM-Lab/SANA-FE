@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "arch.hpp"
+#include "attribute.hpp"
 #include "core.hpp"
 #include "mapped.hpp"
 #include "models.hpp"
