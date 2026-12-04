@@ -20,7 +20,7 @@ if(POLICY CMP0148)
 endif()
 
 # Set which targets to make, between a standalone executable and a Python lib
-option(STANDALONE_BUILD_ENABLED "Build standalone executlbe" ON)
+option(STANDALONE_BUILD_ENABLED "Build standalone executable" ON)
 option(PYTHON_BUILD_ENABLED "Build Python library" ON)
 option(ENABLE_TESTING "Build test library" OFF)
 

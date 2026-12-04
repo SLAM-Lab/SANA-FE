@@ -102,8 +102,8 @@ int parse_flag(const std::vector<std::string> &args, const size_t current_idx,
         break;
 
     default:
-        INFO("Error: Flag %c not recognized.\n", arg[1]);
-        break;
+        throw std::invalid_argument(
+                "Flag '" + std::string(arg) + "' not recognized");
     }
 
     return args_consumed;
@@ -148,7 +148,8 @@ OptionalProgramFlags parse_command_line_flags(
         catch ([[maybe_unused]] const std::exception &exc)
         {
             INFO("Error parsing flag: %s\n", exc.what());
-            break;
+            throw std::invalid_argument(
+                    std::string("Error parsing flag: ") + exc.what());
         }
     }
 

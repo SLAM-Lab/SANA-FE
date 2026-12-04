@@ -44,11 +44,10 @@ public:
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_edge(size_t synapse_address, const std::string &attribute_name, const ModelAttribute &param) override;
     void reset() override;
+    void clear() override { weights.clear(); }
     static inline const std::unordered_map<std::string, std::string> current_based_synapse_attributes{
         {"weight", "(float) Synaptic weight associated with connection."},
-        {"w", "(float) Synaptic weight associated with connection."},
-        {"delay", "(float) Time-steps that a spike is delayed."},
-        {"d", "(float) Time-steps that a spike is delayed."},
+        {"w", "(float) Synaptic weight associated with connection."}
     };
 
 private:
@@ -124,7 +123,8 @@ public:
     PipelineResult update(size_t neuron_address, std::optional<double> current, std::optional<size_t> synapse_address, long int simulation_time) override;
     void reset() override
     {
-        accumulated_charges = std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt);
+        accumulated_charges.assign(accumulated_charges.size(), std::nullopt);
+        timesteps_simulated.assign(timesteps_simulated.size(), 0L);
     }
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_neuron(size_t /*neuron_address*/, const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
@@ -174,11 +174,17 @@ public:
     PipelineResult update(size_t neuron_address, std::optional<double> current, std::optional<size_t> synapse_address, long int simulation_time) override;
     void reset() override
     {
-        accumulated_charges = std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt);
+        accumulated_charges.assign(accumulated_charges.size(), std::nullopt);
+        timesteps_simulated.assign(timesteps_simulated.size(), 0L);
         for (auto &accumulator : next_accumulated_charges)
         {
-            accumulator = std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt);
+            accumulator.assign(accumulator.size(), std::nullopt);
         }
+    }
+    void clear() override
+    {
+        reset();
+        delays.clear();
     }
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_neuron(size_t /*neuron_address*/, const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
@@ -216,7 +222,11 @@ private:
 class MultiTapModel1D : public DendriteUnit
 {
 public:
-    MultiTapModel1D() = default;
+    MultiTapModel1D()
+    {
+        register_attributes(multitap_attributes);
+        max_neurons = 1UL;
+    }
     MultiTapModel1D(const MultiTapModel1D &copy) = default;
     MultiTapModel1D(MultiTapModel1D &&other) = default;
     ~MultiTapModel1D() override = default;
@@ -228,10 +238,12 @@ public:
     void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) override;
     void set_attribute_edge(size_t synapse_address, const std::string &attribute_name, const ModelAttribute &param) override;
     void reset() override;
+    void clear() override { reset(); synapse_to_tap.clear(); }
     static inline const std::unordered_map<std::string, std::string> multitap_attributes{
             {"taps", "(int) Number of N dendritic 'taps' or compartments."},
             {"time_constants", "(list[float]) List of RC line time constants, one per tap."},
-            {"space_constants", "(list[float]) List of RC line space constants, N-1 in total."}
+            {"space_constants", "(list[float]) List of RC line space constants, N-1 in total."},
+            {"tap", "(int) Edge attribute: the tap a connection's current is added to."},
     };
 
 private:
@@ -262,6 +274,10 @@ public:
     void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) override;
     PipelineResult update(size_t neuron_address, std::optional<double> current_in, long int simulation_time) override;
     void reset() override;
+    void clear() override
+    {
+        compartments.assign(loihi_max_compartments, LoihiCompartment{});
+    }
     double get_potential(const size_t neuron_address) override
     {
         return compartments[neuron_address].potential;
@@ -304,6 +320,8 @@ public:
             {"force_potential", ""},
             {"leak_decay", "(float) Decay term applied every step: v[t+1] = bias + v[t]*leak_decay + u[t]"},
             {"log_u", "(bool) Record input current (u) for Loihi soma."},
+            {"input_decay", "(float) Decay factor applied to the input current each time-step."},
+            {"potential", "(float) Initial membrane potential."},
             {"noise", "(str) Noise source. Only file-based noise stream supported"},
             {"noise_bits", "(int) The number of noise bits simulated."},
             {"refractory_delay", "(int) The number of refractory steps after a spike, default=0."},
@@ -352,6 +370,10 @@ public:
     PipelineResult update(size_t neuron_address,
             std::optional<double> current_in, long int simulation_time) override;
     void reset() override;
+    void clear() override
+    {
+        neurons.assign(truenorth_max_neurons, TrueNorthNeuron{});
+    }
     double get_potential(const size_t neuron_address) override
     {
         return neurons[neuron_address].potential;
@@ -385,6 +407,8 @@ public:
         {"leak", "(float) Subtractive leak term applied every step"},
         {"leak_towards_zero", "(bool) Leak towards zero if true, leak away otherwise."},
         {"random_mask", "(int) Positive mask to apply to randomly generated noise."},
+        {"force_update", "(bool) Update the neuron every time-step."},
+        {"force_update_every_timestep", "(bool) Update the neuron every time-step."},
     };
 
 private:
@@ -398,7 +422,11 @@ private:
 class InputModel : public SomaUnit
 {
 public:
-    InputModel() : gen(++instance_counter) { register_attributes(input_attributes); }
+    InputModel() : gen(++instance_counter)
+    {
+        register_attributes(input_attributes);
+        max_neurons = 1UL; // Spike train and counters are per unit
+    }
     InputModel(const InputModel &copy) = delete; // Because of random_device
     InputModel(InputModel &&other) = delete; // Because of random_device
     ~InputModel() override = default;

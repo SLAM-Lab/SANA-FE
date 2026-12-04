@@ -31,12 +31,13 @@ public:
     double g_L{3.0}; // Conductance of leak channel
     double V_Na{50.0}; // Reverse potential of sodium
     double V_K{-77.0}; // Reverse potential of potassium
-    double V_L{54.387}; // Reverse potential of leak channel
+    double V_L{-54.387}; // Reverse potential of leak channel
     double dt{0.1};
+    static constexpr double V_rest{-65.0}; // Initial membrane potential
 
     // main parameters
-    double V{0.0};
-    double prev_V{0.0}; // Membrane potential
+    double V{V_rest};
+    double prev_V{V_rest}; // Membrane potential
     double I{}; // Stimulation current per area
     double m{}; // m, n, h are coeff
     double n{};
@@ -62,7 +63,8 @@ public:
 
     HodgkinHuxley()
     {
-        register_attributes({"m", "n", "h", "current"});
+        register_attributes({"m", "n", "h", "current", "V"});
+        max_neurons = 1UL;
     }
 
     double get_potential(const size_t /*neuron_address*/) override
@@ -72,8 +74,8 @@ public:
 
     void reset() override
     {
-        prev_V = 0.0;
-        V = 0.0;
+        prev_V = V_rest;
+        V = V_rest;
         m = 0.0;
         n = 0.0;
         h = 0.0;
@@ -110,6 +112,11 @@ public:
         else if (attribute_name == "current")
         {
             I = static_cast<double>(param);
+        }
+        else if (attribute_name == "V")
+        {
+            V = static_cast<double>(param);
+            prev_V = V;
         }
     }
 
@@ -184,4 +191,9 @@ extern "C" sanafe::PipelineUnit *create_hodgkin_huxley()
 {
     TRACE1(MODELS, "Creating HH soma instance\n");
     return (sanafe::PipelineUnit *) new HodgkinHuxley();
+}
+
+extern "C" void destroy_hodgkin_huxley(sanafe::PipelineUnit *unit)
+{
+    delete unit;
 }

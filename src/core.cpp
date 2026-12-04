@@ -2,13 +2,16 @@
 //  This work was produced under contract #2317831 to National Technology and
 //  Engineering Solutions of Sandia, LLC which is under contract
 //  No. DE-NA0003525 with the U.S. Department of Energy.
+#include <cassert>
 #include <cstddef>
 #include <filesystem>
 #include <functional> // For std::reference_wrapper
+#include <map>
 #include <sstream>
 #include <vector>
 
 #include "arch.hpp"
+#include "attribute.hpp"
 #include "core.hpp"
 #include "mapped.hpp"
 #include "models.hpp"
@@ -40,6 +43,9 @@ sanafe::Core::Core(const CoreConfiguration &config)
         , log_energy(config.pipeline.log_energy)
 {
     neuron_buffer.resize(pipeline_config.max_neurons_supported);
+    // Reserve all space up front so that the vector doesn't reallocate. This
+    //  is because we store pointers to mapped neurons elsewhere
+    neurons.reserve(pipeline_config.max_neurons_supported);
 }
 
 void sanafe::Core::update_hw_in_use()
@@ -184,7 +190,11 @@ void sanafe::Core::map_neuron(
     // NOLINTNEXTLINE(misc-const-correctness)
     AxonOutUnit *const mapped_axon_out = axon_out_hw.data();
 
-    // Map the neuron to the core and its h/w units
+    // The neurons vector is reserved() when it is created to ensure there are
+    //  no reallocations (which would invalidate refs). Assert here that no
+    //  reallocations would happen
+    assert(neurons.size() < neurons.capacity());
+    // Map the neuron to the core and its h/w units.
     const size_t neuron_offset_within_core = neurons.size();
     MappedNeuron &mapped_neuron = neurons.emplace_back(neuron_id, neuron_to_map,
             neuron_offset_within_core, this, mapped_soma_hw, mapped_axon_out,
@@ -231,6 +241,17 @@ void sanafe::Core::map_connection(const Connection &con,
     post_neuron.check_for_synapse_updates_every_timestep |=
             mapped_con.synapse_hw->update_every_timestep;
     mapped_con.set_attributes(con.synapse_attributes);
+    std::map<std::string, ModelAttribute> dendrite_only_attributes;
+    for (const auto &[key, attribute] : con.dendrite_attributes)
+    {
+        // Only set attributes once, find the dendrite specific attributes that
+        //  weren't already forwarded
+        if (!attribute.forward_to_synapse)
+        {
+            dendrite_only_attributes[key] = attribute;
+        }
+    }
+    mapped_con.set_attributes(dendrite_only_attributes);
     TRACE2(CHIP, "Mapped connection to hw: %s\n",
             mapped_con.synapse_hw->name.c_str());
 }

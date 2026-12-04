@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <iostream>
@@ -51,13 +52,6 @@ sanafe::RunData::RunData(const long int start)
 {
 }
 
-// Track the number of SpikingChips current instantiated, only as a safety
-//  mechanism for cycle-accurate runs (Booksim2): We throw an error
-//  at launch for cycle-accurate runs when multiple SANA-FE simulations are
-//  active, as Booksim2 stores a bunch of global state and weird things will
-//  happen if we access the library across multiple threads or simulations.
-//  If I get time to better encapsulate the Booksim2 library, this check
-//  will no longer be needed...
 std::atomic<int> sanafe::SpikingChip::chip_count = 0;
 
 sanafe::SpikingChip::SpikingChip(const Architecture &arch)
@@ -171,6 +165,18 @@ void sanafe::SpikingChip::load(const SpikingNetwork &net, const bool overwrite)
     {
         clear_hw();
     }
+    else
+    {
+        for (const auto &[name, group] : net.groups)
+        {
+            if (mapped_neuron_groups.count(name) > 0)
+            {
+                throw std::invalid_argument("Group '" + name +
+                        "' is already loaded on this chip; rename it or load "
+                        "with overwrite=true.");
+            }
+        }
+    }
     map_neurons(net);
     map_connections(net);
     record_hw_in_use();
@@ -200,6 +206,7 @@ void sanafe::SpikingChip::clear_hw()
             core.axons_in.clear();
             core.axons_out.clear();
             core.connections_in.clear();
+            core.neurons_mapped = 0UL;
 
             mapped_tiles = 0UL;
             mapped_cores = 0UL;
@@ -215,7 +222,7 @@ void sanafe::SpikingChip::clear_hw()
                 hw->neuron_count = 0;
                 hw->connection_count = 0;
                 hw->is_used = false;
-                (*hw).reset();
+                (*hw).clear();
             }
             // Clear core-core tracking
             core.fan_in.clear();
@@ -225,6 +232,7 @@ void sanafe::SpikingChip::clear_hw()
 
     mapped_neuron_groups.clear();
     total_neurons_mapped = 0UL;
+    total_timesteps = 0L;
 }
 
 void sanafe::SpikingChip::map_neurons(const SpikingNetwork &net)
@@ -441,10 +449,11 @@ void sanafe::SpikingChip::map_axons()
     {
         for (Core &core : tile.cores)
         {
-            for (MappedNeuron &mapped_neuron : core.neurons)
+            for (size_t n = core.neurons_mapped; n < core.neurons.size(); ++n)
             {
-                sim_create_neuron_axons(mapped_neuron);
+                sim_create_neuron_axons(core.neurons[n]);
             }
+            core.neurons_mapped = core.neurons.size();
         }
     }
 
@@ -668,6 +677,7 @@ void sanafe::SpikingChip::reset()
             neuron.status = neuron_state_unset;
         }
     }
+    total_timesteps = 0L;
 }
 
 void sanafe::SpikingChip::retire_timestep(const Timestep &ts)
@@ -751,6 +761,7 @@ sanafe::PipelineUnit *get_unit(const size_t stage,
 void sanafe::SpikingChip::process_neurons(Timestep &ts)
 {
     auto core_list = cores();
+    std::exception_ptr error{nullptr};
 
     // Older versions of OpenMP don't support range-based for loops yet...
 #ifdef HAVE_OPENMP
@@ -759,61 +770,83 @@ void sanafe::SpikingChip::process_neurons(Timestep &ts)
     // NOLINTNEXTLINE(modernize-loop-convert)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
-        Core &core = core_list.at(idx);
-
-        // Fixed latency of every unit in use, called once per time-step
-        for (PipelineUnit &unit : core.pipeline_hw_in_use)
+        try
         {
-            const PipelineResult result = unit.begin_timestep(ts.timestep);
-            unit.energy += result.energy.value_or(0.0);
-            unit.latency += result.latency.value_or(0.0);
-            core.next_message_generation_delay += result.latency.value_or(0.0);
-        }
+            Core &core = core_list.at(idx);
 
-        // Per-spike updates, i.e., synapse and dendrite ops
-        if (!core.message_buffer.empty())
-        {
-            for (size_t stage = get_buffer_stage(core); stage <= dendrite_stage;
+            // Fixed latency of every unit in use, called once per time-step
+            for (PipelineUnit &unit : core.pipeline_hw_in_use)
+            {
+                const PipelineResult result = unit.begin_timestep(ts.timestep);
+                unit.energy += result.energy.value_or(0.0);
+                unit.latency += result.latency.value_or(0.0);
+                core.next_message_generation_delay += result.latency.value_or(0.0);
+            }
+
+            // Per-spike updates, i.e., synapse and dendrite ops
+            if (!core.message_buffer.empty())
+            {
+                for (size_t stage = get_buffer_stage(core); stage <= dendrite_stage;
+                        ++stage)
+                {
+                    process_message(ts, core, stage, false);
+                }
+            }
+            core.message_buffer.clear();
+
+            // Per-neuron updates
+            const size_t first_neuron_processing_stage =
+                    std::max(get_buffer_stage(core), dendrite_stage);
+            for (size_t stage = first_neuron_processing_stage; stage <= soma_stage;
                     ++stage)
             {
-                process_message(ts, core, stage, false);
+                process_neuron(ts, core, stage, first_neuron_processing_stage);
             }
-        }
-        core.message_buffer.clear();
 
-        // Per-neuron updates
-        const size_t first_neuron_processing_stage =
-                std::max(get_buffer_stage(core), dendrite_stage);
-        for (size_t stage = first_neuron_processing_stage; stage <= soma_stage;
-                ++stage)
-        {
-            process_neuron(ts, core, stage, first_neuron_processing_stage);
-        }
-
-        // Finally send spikes for any neurons that fired
-        for (MappedNeuron &n : core.neurons)
-        {
-            core.neuron_buffer.at(n.mapped_offset_within_core) =
-                    PipelineResult{};
-            if (n.status == fired)
+            // Finally send spikes for any neurons that fired
+            for (MappedNeuron &n : core.neurons)
             {
-                pipeline_process_axon_out(ts, n);
+                core.neuron_buffer.at(n.mapped_offset_within_core) =
+                        PipelineResult{};
+                if (n.status == fired)
+                {
+                    pipeline_process_axon_out(ts, n);
+                }
+            }
+
+            // Account for any remaining neuron processing
+            const bool placeholder_event =
+                    (core.next_message_generation_delay != 0.0);
+            if (placeholder_event)
+            {
+                const MappedNeuron &last_neuron = core.neurons.back();
+                Message placeholder = Message(
+                        placeholder_mid, *this, last_neuron, ts.timestep);
+                placeholder.generation_delay =
+                        core.next_message_generation_delay;
+                // Create a dummy placeholder message
+                auto &message_queue = ts.messages;
+                message_queue.at(core.id).push_back(std::move(placeholder));
             }
         }
-
-        // Account for any remaining neuron processing
-        const bool placeholder_event =
-                (core.next_message_generation_delay != 0.0);
-        if (placeholder_event)
+        catch (...)
         {
-            const MappedNeuron &last_neuron = core.neurons.back();
-            Message placeholder =
-                    Message(placeholder_mid, *this, last_neuron, ts.timestep);
-            placeholder.generation_delay = core.next_message_generation_delay;
-            // Create a dummy placeholder message
-            auto &message_queue = ts.messages;
-            message_queue.at(core.id).push_back(std::move(placeholder));
+            // Exceptions must be caught in OpenMP blocks to avoid
+            //  std::terminate being called, rethrow it after the OpenMP region
+#ifdef HAVE_OPENMP
+#pragma omp critical(sanafe_parallel_error)
+#endif
+            {
+                if (!error)
+                {
+                    error = std::current_exception();
+                }
+            }
         }
+    }
+    if (error)
+    {
+        std::rethrow_exception(error);
     }
 }
 
@@ -835,6 +868,7 @@ void sanafe::SpikingChip::process_messages(Timestep &ts)
 
     // Now process all messages at receiving cores
     auto core_list = cores();
+    std::exception_ptr error{nullptr};
     // Older versions of OpenMP don't support range-based for loops yet
 #ifdef HAVE_OPENMP
 #pragma omp parallel for schedule(dynamic)
@@ -842,32 +876,54 @@ void sanafe::SpikingChip::process_messages(Timestep &ts)
     // NOLINTNEXTLINE(modernize-loop-convert)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
-        Core &core = core_list.at(idx);
+        try
+        {
+            Core &core = core_list.at(idx);
 #ifdef HAVE_OPENMP
-        TRACE3(CHIP, "omp thread:%d\n", omp_get_thread_num());
+            TRACE3(CHIP, "omp thread:%d\n", omp_get_thread_num());
 #endif
-        TRACE1(CHIP, "Processing %zu message(s) for cid:%zu\n",
-                core.messages_in.size(), core.id);
-        for (auto &m_ref : core.messages_in)
-        {
-            Message &m = m_ref;
-            m.processing_delay += pipeline_process_axon_in(core, m);
-            core.axons_in.at(m.dest_axon_id).message = &m;
+            TRACE1(CHIP, "Processing %zu message(s) for cid:%zu\n",
+                    core.messages_in.size(), core.id);
+            for (auto &m_ref : core.messages_in)
+            {
+                Message &m = m_ref;
+                m.processing_delay += pipeline_process_axon_in(core, m);
+                core.axons_in.at(m.dest_axon_id).message = &m;
 
-            PipelineResult spike{};
-            spike.axon_id = m.dest_axon_id;
-            core.message_buffer.push_back(spike);
-        }
+                PipelineResult spike{};
+                spike.axon_id = m.dest_axon_id;
+                core.message_buffer.push_back(spike);
+            }
 
-        // Execute any units before the timestep buffer
-        const size_t end_stage =
-                get_buffer_stage(core) + (buffer_inside_unit(core) ? 1UL : 0UL);
-        for (size_t stage = synapse_stage;
-                stage < std::min(end_stage, axon_out_stage); ++stage)
-        {
-            process_message(ts, core, stage, true);
+            // Execute any units before the timestep buffer
+            const size_t end_stage = get_buffer_stage(core) +
+                    (buffer_inside_unit(core) ? 1UL : 0UL);
+            for (size_t stage = synapse_stage;
+                    stage < std::min(end_stage, axon_out_stage); ++stage)
+            {
+                process_message(ts, core, stage, true);
+            }
+            buffer_synapse_results(core);
         }
-        buffer_synapse_results(core);
+        catch (...)
+        {
+            // Exceptions must be caught in OpenMP blocks to avoid
+            //  std::terminate being called, rethrow it after the OpenMP region
+#ifdef HAVE_OPENMP
+#pragma omp critical(sanafe_parallel_error)
+#endif
+            {
+                if (!error)
+                {
+                    // Only show the first exception
+                    error = std::current_exception();
+                }
+            }
+        }
+    }
+    if (error)
+    {
+        std::rethrow_exception(error);
     }
 }
 
@@ -1206,51 +1262,72 @@ void sanafe::SpikingChip::forced_updates(const Timestep &ts)
     //  every time-step, regardless of whether it received inputs or not.
     //  Note that energy is accounted for, but latency is not considered here.
     auto core_list = cores();
+    std::exception_ptr error{nullptr};
 #ifdef HAVE_OPENMP
 #pragma omp parallel for schedule(dynamic)
 #endif
     // NOLINTNEXTLINE(modernize-loop-convert)
     for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
     {
-        Core &core = core_list.at(idx);
-        for (MappedConnection *con_ptr : core.connections_in)
+        try
         {
-            MappedConnection &con = *con_ptr;
-            if (con.synapse_hw->update_every_timestep)
+            Core &core = core_list.at(idx);
+            for (MappedConnection *con_ptr : core.connections_in)
             {
-                PipelineResult result = con.synapse_hw->update(
-                        con.mapped_synapse_hw_address, false, ts.timestep);
-                if (result.energy.has_value())
+                MappedConnection &con = *con_ptr;
+                if (con.synapse_hw->update_every_timestep)
                 {
-                    con.synapse_hw->energy += result.energy.value();
+                    PipelineResult result = con.synapse_hw->update(
+                            con.mapped_synapse_hw_address, false, ts.timestep);
+                    if (result.energy.has_value())
+                    {
+                        con.synapse_hw->energy += result.energy.value();
+                    }
+                    // Latency is not considered; as it isn't within
+                    //  either neuron processing or message processing
                 }
-                // Latency is not considered; as it isn't within
-                //  either neuron processing or message processing
+            }
+            for (MappedNeuron &n : core.neurons)
+            {
+                if (n.dendrite_hw->update_every_timestep)
+                {
+                    sanafe::PipelineResult result =
+                            n.dendrite_hw->update(n.mapped_dendrite_hw_address,
+                                    std::nullopt, std::nullopt, ts.timestep);
+                    if (core.pipeline_config.buffer_position ==
+                            buffer_before_soma_unit)
+                    {
+                        core.neuron_buffer.at(n.mapped_offset_within_core)
+                                .current = result.current;
+                    }
+                    if (result.energy.has_value())
+                    {
+                        n.dendrite_hw->energy += result.energy.value();
+                    }
+                    // Latency is not considered; as it isn't within
+                    //  either neuron processing or message processing
+                }
+                // Note that soma updates will always be handled in the neuron
+                //  processing loop and so don't need to be supported here
             }
         }
-        for (MappedNeuron &n : core.neurons)
+        catch (...)
         {
-            if (n.dendrite_hw->update_every_timestep)
+            // Exceptions must be caught in OpenMP blocks to avoid
+            //  std::terminate being called, rethrow it after the OpenMP region
+#ifdef HAVE_OPENMP
+#pragma omp critical(sanafe_parallel_error)
+#endif
+            if (!error)
             {
-                sanafe::PipelineResult result =
-                        n.dendrite_hw->update(n.mapped_dendrite_hw_address,
-                                std::nullopt, std::nullopt, ts.timestep);
-                if (core.pipeline_config.buffer_position ==
-                        buffer_before_soma_unit)
-                {
-                    core.neuron_buffer.at(n.mapped_offset_within_core).current =
-                            result.current;
-                }
-                if (result.energy.has_value())
-                {
-                    n.dendrite_hw->energy += result.energy.value();
-                }
-                // Latency is not considered; as it isn't within
-                //  either neuron processing or message processing
+                // Keep the first exception
+                error = std::current_exception();
             }
-            // Note that soma updates will always be handled in the neuron
-            //  processing loop and so don't need to be supported here
         }
+    }
+    if (error)
+    {
+        std::rethrow_exception(error);
     }
 }
 
@@ -1647,10 +1724,13 @@ void sanafe::SpikingChip::sim_print_axon_summary() const noexcept
         }
     }
     INFO("Total cores: %zu\n", core_count);
-    INFO("Average in map count: %lf\n",
-            static_cast<double>(in_count) / core_count);
-    INFO("Average out map count: %lf\n",
-            static_cast<double>(out_count) / core_count);
+    if (core_count > 0)
+    {
+        INFO("Average in map count: %lf\n",
+                static_cast<double>(in_count) / core_count);
+        INFO("Average out map count: %lf\n",
+                static_cast<double>(out_count) / core_count);
+    }
 }
 
 void sanafe::SpikingChip::sim_allocate_axon(
@@ -2146,8 +2226,11 @@ sanafe::TimingModel sanafe::parse_timing_model(
     }
     else
     {
-        INFO("Error: Timing model %s not recognized, default is 'detailed'.\n",
-                std::string(timing_model_str).c_str());
+        const std::string error = "Timing model '" +
+                std::string(timing_model_str) +
+                "' not recognized; use 'simple', 'detailed' or 'cycle'.";
+        INFO("Error: %s\n", error.c_str());
+        throw std::invalid_argument(error);
     }
 
     return timing_model;

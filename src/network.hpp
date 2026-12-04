@@ -130,6 +130,7 @@ public:
     [[nodiscard]] std::string info() const;
 
 private:
+    void sparse_validate_args(NeuronGroup &dest_group, const std::map<std::string, std::vector<ModelAttribute>> &attribute_lists, const std::vector<std::pair<size_t, size_t>> &source_dest_id_pairs) const;
     static Conv2DOutputDimensions conv2d_calculate_dimensions(const Conv2DParameters &convolution);
     void conv2d_validate_neuron_counts(const NeuronGroup &dest_group, const Conv2DOutputDimensions &dims) const;
     static size_t conv2d_calculate_dest_index(const Conv2DOutputDimensions &dims, const Conv2DCoordinate &output_coordinate) noexcept;
@@ -148,8 +149,8 @@ public:
 
     explicit SpikingNetwork(std::string net_name = "") : name(std::move(net_name)) {};
     ~SpikingNetwork() = default;
-    SpikingNetwork(SpikingNetwork &&) = default;
-    SpikingNetwork &operator=(SpikingNetwork &&) = default;
+    SpikingNetwork(SpikingNetwork &&) noexcept;
+    SpikingNetwork &operator=(SpikingNetwork &&) noexcept;
     // Do *NOT* allow Network objects to be copied
     //  This is because Neuron objects link back to their parent Network
     //  (and need to be aware of the parent NeuronGroup). Linking to parent

@@ -170,12 +170,19 @@ def check_exercise_snns_2(snn):
     print(f"{GREEN_TEXT}Exercise 2: PASS{DEFAULT_TEXT}")
 
 
+def _merge_attributes(attributes):
+    """Attributes may be a map or a list of single-key maps, as in the YAML."""
+    if isinstance(attributes, list):
+        return reduce(lambda a, b: {**a, **b}, attributes, {})
+    return attributes or {}
+
+
 def check_exercise_snns_3(snn):
     """Check SNN against expected attribute modifications."""
     net = snn["network"]
     group = net["groups"][0]
     neuron = group["neurons"][1]
-    attributes = list(neuron.values())[0]
+    attributes = _merge_attributes(list(neuron.values())[0])
     if ("bias" not in attributes or attributes["bias"] != 0.5):
         print(f"{RED_TEXT}Exercise 3: FAIL - Neuron 0.1 bias not set to "
               f"0.5{DEFAULT_TEXT}")

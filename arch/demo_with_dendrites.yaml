@@ -47,7 +47,7 @@ architecture:
                 latency_update_neuron: 1.0e-9
                 energy_spike_out: 60.0e-12
                 latency_spike_out: 30.0e-9
-            - name: dummy_input
+            - name: dummy_input[0..2]
               attributes:
                 model: input
                 energy_access_neuron: 0.0

@@ -20,6 +20,7 @@
 #include <variant>
 #include <vector>
 
+#include <c4/substr.hpp>
 #include <c4/yml/emit_container.hpp>
 
 #include <ryml.hpp> // NOLINT(misc-include-cleaner)
@@ -238,15 +239,24 @@ std::map<std::string, sanafe::ModelAttribute> sanafe::netlist_parse_attributes(
         return attributes;
     }
 
-    const std::string_view first_field = attribute_fields.at(0);
-    const char first_char = first_field.at(0);
-    if (first_char == '[' || first_char == '{')
+    // Fields are generally key=value pairs, but JSON can be embedded for more
+    //  complex attribute types. Determine here whether the simple or JSON
+    //  version should be used
+    for (auto field_it = attribute_fields.begin();
+            field_it != attribute_fields.end(); ++field_it)
     {
-        return netlist_parse_embedded_json(attribute_fields, line_number);
-    }
-
-    for (const auto &field : attribute_fields)
-    {
+        const std::string_view field = *field_it;
+        if (!field.empty() && ((field.at(0) == '[') || (field.at(0) == '{')))
+        {
+            const std::vector<std::string_view> embedded_fields(
+                    field_it, attribute_fields.end());
+            for (auto &[key, attribute] :
+                    netlist_parse_embedded_json(embedded_fields, line_number))
+            {
+                attributes[key] = std::move(attribute);
+            }
+            break;
+        }
         netlist_parse_attribute_field(field, attributes, line_number);
     }
 
@@ -414,6 +424,26 @@ sanafe::netlist_parse_embedded_json(
 
     model_attributes =
             description_parse_model_attributes_yaml(parser, yaml_node);
+
+    // Hardware-specific (e.g. synapse unit) attributes
+    for (const char *section_name : {"synapse", "dendrite", "soma"})
+    {
+        const ryml::ConstNodeRef section = // NOLINT(misc-include-cleaner)
+                yaml_node.find_child(ryml::to_csubstr(section_name));
+        if (section.invalid() || !section.is_map())
+        {
+            continue;
+        }
+        const std::string unit(section_name);
+        for (auto &[key, attribute] :
+                description_parse_model_attributes_yaml(parser, section))
+        {
+            attribute.forward_to_synapse = (unit == "synapse");
+            attribute.forward_to_dendrite = (unit == "dendrite");
+            attribute.forward_to_soma = (unit == "soma");
+            model_attributes[key] = std::move(attribute);
+        }
+    }
 
     return model_attributes;
 }
@@ -587,8 +617,17 @@ void sanafe::netlist_read_edge(const std::vector<std::string_view> &fields,
 
     const size_t idx = neuron.connect_to_neuron(dest_neuron);
     Connection &con = neuron.edges_out.at(idx);
-    con.synapse_attributes = attributes;
-    con.dendrite_attributes = attributes;
+    for (const auto &[key, attribute] : attributes)
+    {
+        if (attribute.forward_to_synapse)
+        {
+            con.synapse_attributes[key] = attribute;
+        }
+        if (attribute.forward_to_dendrite)
+        {
+            con.dendrite_attributes[key] = attribute;
+        }
+    }
 }
 
 void sanafe::netlist_read_mapping(const std::vector<std::string_view> &fields,
@@ -785,9 +824,14 @@ std::string sanafe::netlist_connection_to_netlist(const Connection &con,
             pre_neuron_offset_str + "->" + std::to_string(dest_group_id) +
             post_neuron_offset_str;
 
+    // Shared attributes are in both maps; also write dendrite-only ones
+    std::map<std::string, ModelAttribute> attributes = con.synapse_attributes;
+    for (const auto &[key, attribute] : con.dendrite_attributes)
+    {
+        attributes.insert({key, attribute});
+    }
     const std::map<std::string, ModelAttribute> no_default_attributes{};
-    entry += netlist_attributes_to_netlist(
-            con.synapse_attributes, no_default_attributes);
+    entry += netlist_attributes_to_netlist(attributes, no_default_attributes);
 
     return entry;
 }
@@ -800,10 +844,14 @@ std::string sanafe::netlist_attributes_to_netlist(
     bool nested_attributes = false;
     for (const auto &[key, attribute] : model_attributes)
     {
-        if (std::holds_alternative<std::vector<ModelAttribute>>(
-                    attribute.value))
+        const bool unit_specific = !(attribute.forward_to_synapse &&
+                attribute.forward_to_dendrite && attribute.forward_to_soma);
+        if (unit_specific ||
+                std::holds_alternative<std::vector<ModelAttribute>>(
+                        attribute.value))
         {
-            // One or more attributes is nested
+            // Lists and unit sections (e.g., 'dendrite: {...}') can only be
+            //  written using the embedded map format
             nested_attributes = true;
             break;
         }

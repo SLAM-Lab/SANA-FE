@@ -99,9 +99,14 @@ void PyTrace::open(pybind11::object trace_obj, const bool overwrite_trace)
             mode = TraceMode::trace_file;
             // File handle will be used directly via Python calls
 
-            if (overwrite_trace)
+            const bool seekable = pybind11::hasattr(obj, "seekable") &&
+                    obj.attr("seekable")().cast<bool>();
+            // For files that we want to overwrite, ensure that we truncate if
+            //  possible
+            if (overwrite_trace && seekable)
             {
                 obj.attr("seek")(0);
+                obj.attr("truncate")();
             }
         }
         // Check if it's a string (filename)

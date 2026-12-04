@@ -16,12 +16,27 @@ from collections import defaultdict
 
 from fugu.backends import Backend
 import pandas as pd
-
-import sanafe
-
 FUGU_DIR = fugu.__file__
 
 import sanafe
+
+def spike_times_to_spiketrain(spike_times):
+    """Convert spike times to the spike train for SANA-FE.
+
+    Fugu describes inputs as the timesteps (counted from 1) at which each
+    neuron spikes, but SANA-FE's ``spikes`` attribute is one on/off value per
+    timestep: ``[2, 4]`` becomes ``[0, 1, 0, 1]``.
+    """
+    times = sorted(set(int(t) for t in spike_times))
+    if not times:
+        return []
+    if times[0] < 1:
+        raise ValueError(f"Fugu spike times are counted from 1, got {times[0]}")
+    train = [0] * times[-1]
+    for t in times:
+        train[t - 1] = 1
+    return train
+
 
 # pylint: disable=invalid-name,no-self-argument,attribute-defined-outside-init
 class sanafe_Backend(Backend):
@@ -44,7 +59,6 @@ class sanafe_Backend(Backend):
         """
         Assigns neurons to cores based on capacity and hardware compatibility.
         """
-        max_neurons_per_core = 1024
         cores = self.arch.cores()
         total_cores = len(cores)
         neurons_per_core = {i: 0 for i in range(total_cores)}
@@ -52,7 +66,8 @@ class sanafe_Backend(Backend):
         current_core_id = 0
         # We assume self.node_map contains {fugu_id: sanafe_neuron_object}
         for fugu_node_id, neuron in self.node_map.items():
-            if neurons_per_core[current_core_id] >= max_neurons_per_core:
+            if (neurons_per_core[current_core_id] >=
+                    cores[current_core_id].max_neurons_supported):
                 # There is space in the core
                 current_core_id += 1
                 assert current_core_id < total_cores
@@ -128,10 +143,9 @@ class sanafe_Backend(Backend):
                 sanafe_props["input_decay"] = \
                     math.exp(-compartment_props["dt"] / compartment_props["tau_syn"])
             del sanafe_props["compartment"]
-
-
-        print(f"fugu:{fugu_props}")
-        print(f"sanafe_props:{sanafe_props}")
+        if "spikes" in sanafe_props:
+            # Fugu gives spike times; SANA-FE expects a per-timestep train
+            sanafe_props["spikes"] = spike_times_to_spiketrain(sanafe_props["spikes"])
 
         return sanafe_props
 

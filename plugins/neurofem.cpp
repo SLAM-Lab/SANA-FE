@@ -359,3 +359,8 @@ extern "C" sanafe::PipelineUnit *create_neurofem()
     TRACE1(PLUGINS, "Creating NeuroFEM dendrite/soma instance\n");
     return (sanafe::PipelineUnit *) new NeuroFEMModel();
 }
+
+extern "C" void destroy_neurofem(sanafe::PipelineUnit *unit)
+{
+    delete unit;
+}

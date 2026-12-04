@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -22,6 +23,7 @@
 #include "print.hpp"
 
 using create_hw = sanafe::PipelineUnit *();
+using destroy_hw = void(sanafe::PipelineUnit *);
 
 namespace // anonymous
 {
@@ -79,14 +81,24 @@ inline void plugin_dlclose(void *handle)
 //  now, use a couple of global maps (ignoring any clang lint warnings).
 //  Probably not the cleanest or most modern, but it works and should be self-
 //  contained in this file.
+std::mutex plugin_mutex; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 std::map<std::string, create_hw *>
         plugin_create_hw; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+std::map<std::string, destroy_hw *>
+        plugin_destroy_hw; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-// Use a unique_ptr with the custom deleter to automatically manage the library
-//  handle
-using DlHandlePtr = std::unique_ptr<void, sanafe::DlHandleDeleter>;
-std::unordered_map<std::string, DlHandlePtr>
+// Use shared_ptr so each PipelineUnit instance keeps its library alive
+//  until after the instance is destroyed (avoids static-destruction UAF)
+std::unordered_map<std::string, std::shared_ptr<void>>
         plugin_handles; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
+
+// Cache plugins using the key format <library_path::model_name> to avoid
+//  collisions when two libraries have the same model names
+std::string plugin_cache_key(
+        const std::string &model_name, const std::filesystem::path &plugin_path)
+{
+    return plugin_path.lexically_normal().string() + "::" + model_name;
+}
 } // anonymous namespace
 
 void sanafe::DlHandleDeleter::operator()(void *handle) const
@@ -102,21 +114,25 @@ void sanafe::plugin_init_hw(
 {
     const std::string create = "create_" + model_name;
 
-    // Load the soma library
+    // Load the plugin library
     INFO("Loading plugin:%s\n", plugin_path.string().c_str());
     void *hw = plugin_dlopen(plugin_path.string().c_str());
-    plugin_handles[model_name] = DlHandlePtr(hw);
     if (hw == nullptr)
     {
-        INFO("Error: Couldn't load library %s\n", plugin_path.string().c_str());
+        INFO("Error: Couldn't load library %s: %s\n",
+                plugin_path.string().c_str(), plugin_dlerror().c_str());
         throw std::runtime_error("Error: Could not load library.\n");
     }
+    std::shared_ptr<void> handle(hw, DlHandleDeleter{});
 
-    // Function to create an instance of the Soma class
+    // Function to create an instance of the PipelineUnit class
     INFO("Loading function: %s\n", create.c_str());
     // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
     auto *create_func =
             reinterpret_cast<create_hw *>(plugin_dlsym(hw, create.c_str()));
+    const std::string destroy = "destroy_" + model_name;
+    auto *destroy_func =
+            reinterpret_cast<destroy_hw *>(plugin_dlsym(hw, destroy.c_str()));
     // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
 
     if (create_func == nullptr)
@@ -125,7 +141,10 @@ void sanafe::plugin_init_hw(
                 plugin_path.string().c_str(), plugin_dlerror().c_str());
         throw std::runtime_error("Error: Could not load plugin symbol.\n");
     }
-    plugin_create_hw[model_name] = create_func;
+    const std::string key = plugin_cache_key(model_name, plugin_path);
+    plugin_handles[key] = std::move(handle);
+    plugin_create_hw[key] = create_func;
+    plugin_destroy_hw[key] = destroy_func;
     INFO("Loaded plugin symbols for %s.\n", model_name.c_str());
 }
 
@@ -138,10 +157,26 @@ std::shared_ptr<sanafe::PipelineUnit> sanafe::plugin_get_hw(
     }
 
     TRACE1(PLUGINS, "Getting model:%s\n", model_name.c_str());
-    if (plugin_create_hw.count(model_name) == 0)
+    std::lock_guard<std::mutex> lock(plugin_mutex);
+    const std::string key = plugin_cache_key(model_name, plugin_path);
+    if (plugin_create_hw.count(key) == 0)
     {
         plugin_init_hw(model_name, plugin_path);
     }
 
-    return std::shared_ptr<PipelineUnit>(plugin_create_hw[model_name]());
+    std::shared_ptr<void> lib_handle = plugin_handles.at(key);
+    destroy_hw *destroy_func = plugin_destroy_hw.at(key);
+    PipelineUnit *raw_unit = plugin_create_hw.at(key)();
+    return std::shared_ptr<PipelineUnit>(
+            raw_unit, [lib_handle = std::move(lib_handle), destroy_func](
+                              PipelineUnit *unit) {
+                if (destroy_func != nullptr)
+                {
+                    destroy_func(unit);
+                }
+                else
+                {
+                    delete unit;
+                }
+            });
 }

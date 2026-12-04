@@ -4,7 +4,6 @@
 //  No. DE-NA0003525 with the U.S. Department of Energy.
 // arch.cpp
 #include <algorithm>
-#include <cassert>
 #include <cstdlib>
 #include <filesystem> // For std::filesystem::path
 #include <fstream>
@@ -87,15 +86,21 @@ std::pair<size_t, size_t> sanafe::Architecture::calculate_tile_coordinates(
         const size_t tile_id) const
 {
     // Map linear tile IDs to 2D coordinates for physical layout representation.
-    //  This conversion assumes a row-major NoC grid arrangement where
-    //  consecutive IDs are placed vertically before moving to the next column.
+    //  Consecutive IDs are placed vertically (down a column) before moving to
+    //  the next column, i.e., column-major order.
     if (noc_height_in_tiles == 0UL || noc_width_in_tiles == 0UL)
     {
         throw std::invalid_argument("NoC width and height must be > 0");
     }
     const size_t x = tile_id / noc_height_in_tiles; // floor(id/height)
     const size_t y = tile_id % noc_height_in_tiles;
-    assert(x < noc_width_in_tiles);
+    if (x >= noc_width_in_tiles)
+    {
+        throw std::invalid_argument("Tile " + std::to_string(tile_id) +
+                " doesn't fit in the " + std::to_string(noc_width_in_tiles) +
+                "x" + std::to_string(noc_height_in_tiles) +
+                " NoC grid; increase the architecture's width or height");
+    }
     return std::make_pair(x, y);
 }
 

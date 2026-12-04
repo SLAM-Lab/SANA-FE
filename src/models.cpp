@@ -507,6 +507,7 @@ void sanafe::MultiTapModel1D::reset()
 {
     tap_voltages.assign(tap_voltages.size(), 0.0);
     next_voltages.assign(next_voltages.size(), 0.0);
+    timesteps_simulated = 0L;
 }
 
 // **** Soma hardware unit models ****
@@ -755,6 +756,8 @@ void sanafe::LoihiLifModel::reset()
     {
         cx.input_current = 0.0;
         cx.potential = 0.0;
+        cx.refractory_count = 0;
+        cx.timesteps_simulated = 0L;
     }
 }
 
@@ -1080,8 +1083,14 @@ sanafe::PipelineResult sanafe::InputModel::update(
     }
     if (rate > 0.0)
     {
-        const auto interval = static_cast<long int>(1.0 / rate);
-        if ((simulation_time % interval) == 0)
+        // Spike whenever the expected spike count crosses an integer, which
+        //  gives exactly rate*t spikes rather than truncating 1/rate
+        const auto expected_spikes = [this](const long int t) {
+            return static_cast<long int>(
+                    std::floor(rate * static_cast<double>(t)));
+        };
+        if (expected_spikes(simulation_time) >
+                expected_spikes(simulation_time - 1L))
         {
             send_spike = true;
             TRACE2(MODELS, "n:%zu randomly generating spikes (rate).\n",

@@ -8,11 +8,13 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <map>
+#include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include <unordered_set>
 
 #include "attribute.hpp"
 #include "fwd.hpp"
@@ -79,7 +81,8 @@ public:
     NeuronStatus status{neuron_state_unset};
 
     // Flags and traces
-    std::unordered_set<std::string> trace_names{};
+    // Ordered, so trace rows are written in the same order as the header
+    std::set<std::string> trace_names{};
     bool log_spikes{false};
     bool log_potential{false};
     bool check_for_synapse_updates_every_timestep{false};

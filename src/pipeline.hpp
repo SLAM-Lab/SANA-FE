@@ -83,6 +83,7 @@ public:
     virtual void set_attribute_neuron(size_t neuron_address, const std::string &attribute_name, const ModelAttribute &param) = 0;
     virtual void set_attribute_edge(size_t synapse_address, const std::string &attribute_name, const ModelAttribute &param) = 0;
     virtual void reset() = 0;
+    virtual void clear() { reset(); }
 
     // Optional virtual functions
     // The user of this class must implement the interfaces they wish to support
@@ -135,6 +136,7 @@ public:
     void register_attributes(const std::set<std::string> &attribute_names);
     void register_attributes(const std::unordered_map<std::string, std::string> &attributes_with_descriptions);
     bool check_attribute(const std::string &attribute_name);
+    void warn_unsupported_attribute(const std::string &attribute_name, const std::string &context);
     std::vector<std::string> get_attributes() const;
     std::string get_attribute_help(const std::string &attribute_name) const;
 
@@ -168,10 +170,13 @@ public:
 
     // Mapped neuron and connection counts
     long int neuron_count{0L};
+    // Models that keep a single neuron's state set this to 1
+    std::optional<size_t> max_neurons{std::nullopt};
     long int connection_count{0L};
 
     // Warning counter (in case we get attributes we don't recognize)
     long int attribute_warnings{0L};
+    std::set<std::string> unsupported_attributes_warned;
     static constexpr long int max_attribute_warnings{0L}; // Disabled by default
 
     // Implementation flags, set whichever operations your derived unit supports
@@ -485,11 +490,12 @@ inline sanafe::PipelineResult sanafe::PipelineUnit::process_synapse_input(
     bool read = false;
     size_t synapse_address = 0UL;
 
-    if (!con.has_value())
+    if (!con.has_value() || (con.value() == nullptr))
     {
-        INFO("Pipeline warning, didn't receive "
-             "synaptic connection info. Check that no h/w unit is being "
-             "invoked before this one in the pipeline.");
+        // The output stage needs the connection to look up default costs
+        throw std::logic_error("Synapse unit '" + name +
+                "' invoked without connection info. Check that no h/w unit "
+                "is being invoked before this one in the pipeline.");
     }
     else
     {
@@ -504,6 +510,7 @@ inline sanafe::PipelineResult sanafe::PipelineUnit::process_synapse_input(
         ++spikes_processed;
     }
     // else updated without logging spikes
+
 
     return output;
 }
