@@ -63,6 +63,7 @@ public:
     HodgkinHuxley()
     {
         register_attributes({"m", "n", "h", "current"});
+        max_neurons = 1UL;
     }
 
     double get_potential(const size_t /*neuron_address*/) override
