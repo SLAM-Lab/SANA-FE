@@ -732,6 +732,39 @@ void sanafe::yaml_parse_unit_specific_attributes(const ryml::Parser &parser,
     }
 }
 
+void sanafe::yaml_parse_hyperedge_unit_sections(const ryml::Parser &parser,
+        const ryml::ConstNodeRef hyperedge_node,
+        std::map<std::string, std::vector<ModelAttribute>> &attribute_lists)
+{
+    const auto parse_if_unit_section = [&](const ryml::ConstNodeRef child) {
+        if (child.has_key() && child.is_map() &&
+                ((child.key() == "synapse") || (child.key() == "dendrite")))
+        {
+            yaml_parse_unit_specific_attributes(parser, child, attribute_lists);
+        }
+    };
+    if (hyperedge_node.is_map())
+    {
+        for (const auto &child : hyperedge_node)
+        {
+            parse_if_unit_section(child);
+        }
+    }
+    else if (hyperedge_node.is_seq())
+    {
+        for (const auto &entry : hyperedge_node)
+        {
+            if (entry.is_map())
+            {
+                for (const auto &child : entry)
+                {
+                    parse_if_unit_section(child);
+                }
+            }
+        }
+    }
+}
+
 void sanafe::yaml_parse_conv2d(NeuronGroup &source_group,
         const ryml::Parser &parser, const ryml::ConstNodeRef hyperedge_node,
         NeuronGroup &target_group)
@@ -766,6 +799,7 @@ void sanafe::yaml_parse_conv2d(NeuronGroup &source_group,
         }
     }
 
+    yaml_parse_hyperedge_unit_sections(parser, hyperedge_node, attribute_lists);
     source_group.connect_neurons_conv2d(
             target_group, attribute_lists, convolution);
 }
@@ -803,6 +837,7 @@ void sanafe::yaml_parse_sparse(NeuronGroup &source_group,
             attribute_lists[attribute_name] = std::move(attribute_list);
         }
     }
+    yaml_parse_hyperedge_unit_sections(parser, hyperedge_node, attribute_lists);
     source_group.connect_neurons_sparse(
             target_group, attribute_lists, source_dest_id_pairs);
 }
@@ -834,6 +869,7 @@ void sanafe::yaml_parse_dense(NeuronGroup &source_group,
         }
     }
 
+    yaml_parse_hyperedge_unit_sections(parser, hyperedge_node, attribute_lists);
     source_group.connect_neurons_dense(target_group, attribute_lists);
 }
 
