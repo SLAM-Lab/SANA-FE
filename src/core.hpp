@@ -95,10 +95,16 @@ public:
     size_t id;
     size_t offset;
     size_t parent_tile_id;
+    size_t neurons_mapped{0UL};
     int message_count{0};
     bool log_energy{false};
 
     explicit Core(const CoreConfiguration &config);
+    Core(const Core &copy) = delete;
+    Core &operator=(const Core &other) = delete;
+    Core(Core &&other) = default;
+    Core &operator=(Core &&other) = default;
+    ~Core() = default;
     void map_neuron(const Neuron &n, size_t neuron_id);
     void map_connection(const Connection &con, MappedNeuron &pre_neuron, MappedNeuron &post_neuron, std::string synapse_hw_name);
     AxonInUnit &create_axon_in(const AxonInConfiguration &config);

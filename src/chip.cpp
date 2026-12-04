@@ -126,6 +126,18 @@ void sanafe::SpikingChip::load(const SpikingNetwork &net, const bool overwrite)
     {
         clear_hw();
     }
+    else
+    {
+        for (const auto &[name, group] : net.groups)
+        {
+            if (mapped_neuron_groups.count(name) > 0)
+            {
+                throw std::invalid_argument("Group '" + name +
+                        "' is already loaded on this chip; rename it or load "
+                        "with overwrite=true.");
+            }
+        }
+    }
     map_neurons(net);
     map_connections(net);
     record_hw_in_use();
@@ -155,6 +167,7 @@ void sanafe::SpikingChip::clear_hw()
             core.axons_in.clear();
             core.axons_out.clear();
             core.connections_in.clear();
+            core.neurons_mapped = 0UL;
 
             mapped_tiles = 0UL;
             mapped_cores = 0UL;
@@ -392,10 +405,11 @@ void sanafe::SpikingChip::map_axons()
     {
         for (Core &core : tile.cores)
         {
-            for (MappedNeuron &mapped_neuron : core.neurons)
+            for (size_t n = core.neurons_mapped; n < core.neurons.size(); ++n)
             {
-                sim_create_neuron_axons(mapped_neuron);
+                sim_create_neuron_axons(core.neurons[n]);
             }
+            core.neurons_mapped = core.neurons.size();
         }
     }
 
