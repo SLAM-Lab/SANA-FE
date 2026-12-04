@@ -149,8 +149,8 @@ public:
 
     explicit SpikingNetwork(std::string net_name = "") : name(std::move(net_name)) {};
     ~SpikingNetwork() = default;
-    SpikingNetwork(SpikingNetwork &&) = default;
-    SpikingNetwork &operator=(SpikingNetwork &&) = default;
+    SpikingNetwork(SpikingNetwork &&) noexcept;
+    SpikingNetwork &operator=(SpikingNetwork &&) noexcept;
     // Do *NOT* allow Network objects to be copied
     //  This is because Neuron objects link back to their parent Network
     //  (and need to be aware of the parent NeuronGroup). Linking to parent

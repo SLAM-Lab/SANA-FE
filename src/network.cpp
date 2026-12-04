@@ -135,6 +135,39 @@ std::string sanafe::Neuron::info() const
     return ss.str();
 }
 
+sanafe::SpikingNetwork::SpikingNetwork(SpikingNetwork &&other) noexcept
+        : groups(std::move(other.groups))
+        , name(std::move(other.name))
+        , mapping_count(other.mapping_count)
+{
+    for (auto &[group_name, group] : groups)
+    {
+        for (Neuron &n : group.neurons)
+        {
+            n.parent_net = this;
+        }
+    }
+}
+
+sanafe::SpikingNetwork &sanafe::SpikingNetwork::operator=(
+        SpikingNetwork &&other) noexcept
+{
+    if (this != &other)
+    {
+        groups = std::move(other.groups);
+        name = std::move(other.name);
+        mapping_count = other.mapping_count;
+        for (auto &[group_name, group] : groups)
+        {
+            for (Neuron &n : group.neurons)
+            {
+                n.parent_net = this;
+            }
+        }
+    }
+    return *this;
+}
+
 sanafe::NeuronGroup &sanafe::SpikingNetwork::create_neuron_group(
         const std::string group_name, const size_t neuron_count,
         const NeuronConfiguration &default_config)
