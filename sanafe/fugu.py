@@ -19,6 +19,25 @@ import pandas as pd
 
 import sanafe
 
+
+def spike_times_to_spiketrain(spike_times):
+    """Convert spike times to the spike train for SANA-FE.
+
+    Fugu describes inputs as the timesteps (counted from 1) at which each
+    neuron spikes, but SANA-FE's ``spikes`` attribute is one on/off value per
+    timestep: ``[2, 4]`` becomes ``[0, 1, 0, 1]``.
+    """
+    times = sorted(set(int(t) for t in spike_times))
+    if not times:
+        return []
+    if times[0] < 1:
+        raise ValueError(f"Fugu spike times are counted from 1, got {times[0]}")
+    train = [0] * times[-1]
+    for t in times:
+        train[t - 1] = 1
+    return train
+
+
 # pylint: disable=invalid-name,no-self-argument,attribute-defined-outside-init
 class sanafe_Backend(Backend):
     """SANA-FE Fugu backend"""
@@ -77,6 +96,9 @@ class sanafe_Backend(Backend):
         del sanafe_props["brick"]
         del sanafe_props["neuron_number"]
         del sanafe_props["p"]
+        if "spikes" in sanafe_props:
+            # Fugu gives spike times; SANA-FE expects a per-timestep train
+            sanafe_props["spikes"] = spike_times_to_spiketrain(sanafe_props["spikes"])
 
         return sanafe_props
 
