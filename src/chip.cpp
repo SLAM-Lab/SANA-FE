@@ -50,13 +50,6 @@ sanafe::RunData::RunData(const long int start)
 {
 }
 
-// Track the number of SpikingChips current instantiated, only as a safety
-//  mechanism for cycle-accurate runs (Booksim2): We throw an error
-//  at launch for cycle-accurate runs when multiple SANA-FE simulations are
-//  active, as Booksim2 stores a bunch of global state and weird things will
-//  happen if we access the library across multiple threads or simulations.
-//  If I get time to better encapsulate the Booksim2 library, this check
-//  will no longer be needed...
 std::atomic<int> sanafe::SpikingChip::chip_count = 0;
 
 sanafe::SpikingChip::SpikingChip(const Architecture &arch)
