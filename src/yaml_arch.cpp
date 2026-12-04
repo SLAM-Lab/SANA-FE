@@ -342,8 +342,15 @@ sanafe::CorePipelineConfiguration sanafe::description_parse_core_pipeline_yaml(
             yaml_required_field<std::string>(
                     parser, attributes, "buffer_position"),
             buffer_inside_unit);
-    pipeline_config.max_neurons_supported = yaml_required_field<int>(
+    const int max_neurons_supported = yaml_required_field<int>(
             parser, attributes, "max_neurons_supported");
+    if (max_neurons_supported <= 0)
+    {
+        throw YamlDescriptionParsingError(
+                "max_neurons_supported must be positive", parser, attributes);
+    }
+    pipeline_config.max_neurons_supported =
+            static_cast<size_t>(max_neurons_supported);
 
     return pipeline_config;
 }
