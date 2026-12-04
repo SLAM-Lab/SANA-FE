@@ -83,12 +83,34 @@ TEST(YamlSnnTest, ParseEdgeDescription_ExtremeWhitespace)
     EXPECT_EQ(tgt.neuron_offset, 2);
 }
 
-TEST(YamlSnnTest, CountNeurons_WithRangesAndSingles)
+TEST(YamlSnnTest, CountNeurons_WithGapsThrows)
 {
+    // Ids must be contiguous from 0; a gap is a clear error rather than a
+    //  group whose size doesn't match its ids
     std::string yaml = R"(
 - 0..2
 - 5
 - 10..12
+)";
+    // NOLINTBEGIN(misc-include-cleaner)
+    ryml::EventHandlerTree event_handler = {};
+    ryml::Parser parser(&event_handler, ryml::ParserOptions().locations(true));
+    ryml::Tree tree = parse_yaml_snippet(yaml, parser);
+    auto node = tree.rootref();
+    // NOLINTEND(misc-include-cleaner)
+    EXPECT_THROW(sanafe::description_count_neurons(parser, node),
+            std::invalid_argument);
+}
+
+TEST(YamlSnnTest, CountNeurons_WithRangesAndSingles)
+{
+    // A neuron may appear in more than one entry (an override); the group
+    //  size comes from the highest id
+    std::string yaml = R"(
+- 0..2
+- 1
+- 3
+- 4..6
 )";
     // NOLINTBEGIN(misc-include-cleaner)
     ryml::EventHandlerTree event_handler = {};
@@ -99,7 +121,7 @@ TEST(YamlSnnTest, CountNeurons_WithRangesAndSingles)
     // NOLINTEND(misc-include-cleaner)
 
     const auto count = sanafe::description_count_neurons(parser, node);
-    EXPECT_EQ(count, 3 + 1 + 3); // 0,1,2 + 5 + 10,11,12
+    EXPECT_EQ(count, 7); // 0..6, with neuron 1 listed twice
 }
 
 TEST(YamlSnnTest, CountNeurons_InvalidFormatThrows)
@@ -518,7 +540,7 @@ TEST(YamlSnnTest, ParseNeuronSection_InvalidNeuronId)
     auto node = tree.rootref();
     // NOLINTEND(misc-include-cleaner)
     EXPECT_THROW(sanafe::yaml_parse_network_section(parser, node),
-            std::out_of_range);
+            std::invalid_argument);
 }
 
 TEST(YamlSnnTest, ParseNetworkSection_MissingGroupsThrows)

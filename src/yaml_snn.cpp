@@ -235,53 +235,64 @@ void sanafe::yaml_parse_group(const ryml::Parser &parser,
 size_t sanafe::description_count_neurons(
         const ryml::Parser &parser, const ryml::ConstNodeRef neuron_node)
 {
-    size_t neuron_count{0UL};
-
-    if (neuron_node.is_seq())
-    {
-        for (const auto &neuron_entry : neuron_node)
-        {
-            if (neuron_entry.is_map() || neuron_entry.is_seq())
-            {
-                for (const auto neuron_description : neuron_entry)
-                {
-                    std::string id;
-                    neuron_description.load_key(&id);
-                    const bool is_range = (id.find("..") != std::string::npos);
-                    if (is_range)
-                    {
-                        const auto range = yaml_parse_range(id);
-                        neuron_count += (range.second - range.first) + 1;
-                    }
-                    else // if entry defines a single neuron
-                    {
-                        ++neuron_count;
-                    }
-                }
-            }
-            else
-            {
-                std::string id;
-                neuron_entry.load(&id);
-                const bool is_range = (id.find("..") != std::string::npos);
-                if (is_range)
-                {
-                    const auto range = yaml_parse_range(id);
-                    neuron_count += (range.second - range.first) + 1;
-                }
-                else // if entry defines a single neuron
-                {
-                    ++neuron_count;
-                }
-            }
-        }
-    }
-    else
+    if (!neuron_node.is_seq())
     {
         throw YamlDescriptionParsingError(
                 "Invalid neuron format, should be list", parser, neuron_node);
     }
 
+    // Check that all neurons within the total range are defined, i.e., there
+    //  aren't any gaps in specified neurons
+    std::vector<bool> defined;
+    const auto mark_defined = [&defined](const std::string &id) {
+        std::pair<size_t, size_t> range;
+        if (id.find("..") != std::string::npos)
+        {
+            range = yaml_parse_range(id);
+        }
+        else
+        {
+            const size_t single_id = std::stoull(id);
+            range = {single_id, single_id};
+        }
+        if (defined.size() <= range.second)
+        {
+            defined.resize(range.second + 1, false);
+        }
+        std::fill(defined.begin() + static_cast<long>(range.first),
+                defined.begin() + static_cast<long>(range.second) + 1, true);
+    };
+
+    for (const auto &neuron_entry : neuron_node)
+    {
+        if (neuron_entry.is_map() || neuron_entry.is_seq())
+        {
+            for (const auto neuron_description : neuron_entry)
+            {
+                std::string id;
+                neuron_description.load_key(&id);
+                mark_defined(id);
+            }
+        }
+        else
+        {
+            std::string id;
+            neuron_entry.load(&id);
+            mark_defined(id);
+        }
+    }
+
+    const auto missing = std::find(defined.begin(), defined.end(), false);
+    if (missing != defined.end())
+    {
+        const auto missing_id = std::distance(defined.begin(), missing);
+        throw YamlDescriptionParsingError("Neuron ids must be contiguous "
+                                          "from 0, but neuron " +
+                        std::to_string(missing_id) + " is not defined",
+                parser, neuron_node);
+    }
+
+    const size_t neuron_count = defined.size();
     INFO("Counted %zu neurons\n", neuron_count);
     return neuron_count;
 }
