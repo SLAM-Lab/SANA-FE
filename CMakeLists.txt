@@ -329,9 +329,8 @@ if(ENABLE_TESTING)
 
     message(STATUS "Testing enabled")
     enable_testing()
+    find_program(MEMORYCHECK_COMMAND valgrind)
+    set(MEMORYCHECK_COMMAND_OPTIONS "--leak-check=full --show-leak-kinds=definite,indirect --errors-for-leak-kinds=definite,indirect --track-origins=yes --error-exitcode=10")
     include(CTest)
     add_subdirectory(tests)
-
-    find_program(CTEST_MEMORYCHECK_COMMAND valgrind)
-    set(CTEST_MEMORYCHECK_COMMAND_OPTIONS "--leak-check=full --show-leak-kinds=all --track-origins=yes --error-exitcode=10")
 endif()
