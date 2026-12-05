@@ -323,3 +323,30 @@ std::pair<size_t, size_t> sanafe::yaml_parse_range(const std::string &range_str)
 
     return std::make_pair(range_first, range_last);
 }
+
+void sanafe::yaml_check_keys(const ryml::Parser &parser,
+        const ryml::ConstNodeRef node,
+        const std::vector<std::string_view> &valid_keys,
+        const std::string &name)
+{
+    for (const auto &entry : node)
+    {
+        const c4::csubstr key_str = entry.key();
+        const std::string_view key(key_str.str, key_str.len);
+        if (std::find(valid_keys.begin(), valid_keys.end(), key) ==
+                valid_keys.end())
+        {
+            std::string message = "Unknown key '";
+            message += key;
+            message += "' in ";
+            message += name;
+            message += ". Valid keys:";
+            for (const std::string_view valid_key : valid_keys)
+            {
+                message += ' ';
+                message += valid_key;
+            }
+            throw sanafe::YamlDescriptionParsingError(message, parser, entry);
+        }
+    }
+}

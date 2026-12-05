@@ -113,6 +113,7 @@ yaml_parse_attribute_scalar(ryml::ConstNodeRef attribute_node);
 void check_key(const ryml::Parser &parser, ryml::ConstNodeRef node, const std::string &key);
 ryml::NodeRef description_serialize_variant_value_to_yaml(ryml::NodeRef node, const std::variant<bool, int, double, std::string, std::vector<sanafe::ModelAttribute>> &value);
 std::pair<size_t, size_t> yaml_parse_range(const std::string &range_str);
+void yaml_check_keys(const ryml::Parser &parser, const ryml::ConstNodeRef node, const std::vector<std::string_view> &valid_keys, const std::string &name);
 }
 
 #endif

@@ -473,6 +473,12 @@ sanafe::SyncMetrics yaml_parse_sync_metrics(const ryml::Parser &parser,
         throw sanafe::YamlDescriptionParsingError(
                 name + " must be a map", parser, node);
     }
+
+    sanafe::yaml_check_keys(parser, node,
+            {"per_tile", "per_sending_core", "per_receiving_core",
+                    "per_message_sent", "per_message_received"},
+            name);
+
     metrics.per_tile =
             sanafe::yaml_parse_tile_cost(parser, node.find_child("per_tile"));
     yaml_set_optional_value(node, "per_sending_core", metrics.per_sending_core);
@@ -505,56 +511,20 @@ sanafe::description_parse_noc_configuration_yaml(
             yaml_optional_field<int>(noc_attributes, "max_steps_async")
                     .value_or(1UL);
 
-    // The modern schema separates timestep baselines from sync activity.
-    // Legacy scalar/table latency_sync and energy_sync.fixed remain readable.
-    const auto energy_node = noc_attributes.find_child("energy_sync");
-    auto energy_fixed = noc_attributes.find_child("energy_timestep_fixed");
-    if (energy_fixed.invalid() && !energy_node.invalid())
-    {
-        energy_fixed = energy_node.is_map() ? energy_node.find_child("fixed") :
-                                              energy_node;
-    }
+    const auto energy_fixed =
+            noc_attributes.find_child("energy_timestep_fixed");
     noc.energy_timestep_fixed = yaml_parse_fixed_scalar(parser, energy_fixed);
-    if (!energy_node.invalid() && energy_node.is_map())
-    {
-        noc.energy_sync =
-                yaml_parse_sync_metrics(parser, energy_node, "energy_sync");
-        if (!energy_node.has_child("per_message_received"))
-        {
-            yaml_set_optional_value(energy_node, "per_sync_message",
-                    noc.energy_sync.per_message_received);
-        }
-    }
+
+    const auto energy_node = noc_attributes.find_child("energy_sync");
+    noc.energy_sync =
+            yaml_parse_sync_metrics(parser, energy_node, "energy_sync");
+
+    const auto latency_fixed =
+            noc_attributes.find_child("latency_timestep_fixed");
+    noc.latency_timestep_fixed = yaml_parse_fixed_scalar(parser, latency_fixed);
 
     const auto latency = noc_attributes.find_child("latency_sync");
-    const bool latency_metrics = !latency.invalid() && latency.is_map() &&
-            (latency.num_children() == 0 || latency.has_child("per_tile") ||
-                    latency.has_child("per_sending_core") ||
-                    latency.has_child("per_receiving_core") ||
-                    latency.has_child("per_message_sent") ||
-                    latency.has_child("per_message_received"));
-    auto latency_fixed = noc_attributes.find_child("latency_timestep_fixed");
-    const bool legacy_latency_table = !latency.invalid() && !latency_metrics &&
-            (latency.is_map() || latency.is_seq());
-    if (latency_fixed.invalid() && !latency_metrics && !legacy_latency_table)
-    {
-        latency_fixed = latency;
-    }
-    noc.latency_timestep_fixed = yaml_parse_fixed_scalar(parser, latency_fixed);
-    const auto old_latency =
-            noc_attributes.find_child("latency_sync_processing");
-    if (latency_metrics && !old_latency.invalid())
-    {
-        throw YamlDescriptionParsingError(
-                "Specify latency_sync or latency_sync_processing, not both",
-                parser, noc_attributes);
-    }
-    noc.latency_sync = yaml_parse_sync_metrics(
-            parser, latency_metrics ? latency : old_latency, "latency_sync");
-    if (legacy_latency_table)
-    {
-        noc.latency_sync.per_tile = yaml_parse_tile_cost(parser, latency);
-    }
+    noc.latency_sync = yaml_parse_sync_metrics(parser, latency, "latency_sync");
     return noc;
 }
 
