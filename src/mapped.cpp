@@ -5,7 +5,6 @@
 #include <stdexcept>
 #include <string>
 
-#include "arch.hpp"
 #include "attribute.hpp"
 #include "core.hpp"
 #include "mapped.hpp"

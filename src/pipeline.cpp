@@ -337,11 +337,8 @@ sanafe::BufferPosition sanafe::pipeline_parse_buffer_position_str(
     }
     else if (buffer_pos_str == "soma")
     {
-        if (buffer_inside_unit)
-        {
-            buffer_pos = buffer_inside_unit ? buffer_inside_soma_unit :
-                                              buffer_before_soma_unit;
-        }
+        buffer_pos = buffer_inside_unit ? buffer_inside_soma_unit :
+                                          buffer_before_soma_unit;
     }
     else if (buffer_pos_str == "axon_out")
     {

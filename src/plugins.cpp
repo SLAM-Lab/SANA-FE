@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #ifdef _WIN32
 #define NOMINMAX
@@ -41,7 +42,7 @@ inline void plugin_dlclose(void *handle)
 {
     FreeLibrary(reinterpret_cast<HMODULE>(handle));
 }
-inline std::string plugin_dlerror()
+[[maybe_unused]] inline std::string plugin_dlerror()
 {
     const DWORD err = GetLastError();
     if (err == 0)
@@ -89,12 +90,13 @@ std::map<std::string, destroy_hw *>
         plugin_destroy_hw; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
 // Use shared_ptr so each PipelineUnit instance keeps its library alive
-//  until after the instance is destroyed (avoids static-destruction UAF)
+//  until after the instance is destroyed
 std::unordered_map<std::string, std::shared_ptr<void>>
         plugin_handles; // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 
-// Cache plugins using the key format <library_path::model_name> to avoid
-//  collisions when two libraries have the same model names
+// Cache plugins using the key format <library_path::model_name>. Note it is
+//  possible for two different libraries to be loaded at the same time with
+//  models sharing the same name
 std::string plugin_cache_key(
         const std::string &model_name, const std::filesystem::path &plugin_path)
 {
@@ -131,17 +133,20 @@ void sanafe::plugin_init_hw(
     // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
     auto *create_func =
             reinterpret_cast<create_hw *>(plugin_dlsym(hw, create.c_str()));
-    const std::string destroy = "destroy_" + model_name;
-    auto *destroy_func =
-            reinterpret_cast<destroy_hw *>(plugin_dlsym(hw, destroy.c_str()));
     // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
-
     if (create_func == nullptr)
     {
+        // Check before the next lookup, which would overwrite dlerror()
         INFO("Error: Couldn't load symbol %s from %s: %s\n", create.c_str(),
                 plugin_path.string().c_str(), plugin_dlerror().c_str());
         throw std::runtime_error("Error: Could not load plugin symbol.\n");
     }
+
+    const std::string destroy = "destroy_" + model_name;
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast)
+    auto *destroy_func =
+            reinterpret_cast<destroy_hw *>(plugin_dlsym(hw, destroy.c_str()));
+    // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
     const std::string key = plugin_cache_key(model_name, plugin_path);
     plugin_handles[key] = std::move(handle);
     plugin_create_hw[key] = create_func;
@@ -158,7 +163,7 @@ std::shared_ptr<sanafe::PipelineUnit> sanafe::plugin_get_hw(
     }
 
     TRACE1(PLUGINS, "Getting model:%s\n", model_name.c_str());
-    std::lock_guard<std::mutex> lock(plugin_mutex);
+    const std::scoped_lock lock(plugin_mutex);
     const std::string key = plugin_cache_key(model_name, plugin_path);
     if (plugin_create_hw.count(key) == 0)
     {
@@ -166,9 +171,11 @@ std::shared_ptr<sanafe::PipelineUnit> sanafe::plugin_get_hw(
     }
 
     std::shared_ptr<void> lib_handle = plugin_handles.at(key);
-    destroy_hw *destroy_func = plugin_destroy_hw.at(key);
+    // NOLINTNEXTLINE(misc-const-correctness): const on a function type is ignored
+    destroy_hw *const destroy_func = plugin_destroy_hw.at(key);
     PipelineUnit *raw_unit = plugin_create_hw.at(key)();
-    return std::shared_ptr<PipelineUnit>(raw_unit,
+    // The deleter keeps the library loaded until the unit is destroyed
+    return {raw_unit,
             [lib_handle = std::move(lib_handle), destroy_func](
                     PipelineUnit *unit) {
                 if (destroy_func != nullptr)
@@ -177,7 +184,7 @@ std::shared_ptr<sanafe::PipelineUnit> sanafe::plugin_get_hw(
                 }
                 else
                 {
-                    delete unit;
+                    std::default_delete<PipelineUnit>{}(unit);
                 }
-            });
+            }};
 }

@@ -23,6 +23,7 @@
 
 #include <booksim_lib.hpp>
 
+#include "arch.hpp"
 #include "chip.hpp"
 #include "message.hpp"
 #include "print.hpp"
@@ -135,6 +136,47 @@ double sanafe::schedule_messages_timestep_analytical_barrier(
     return ts_data.sim_time;
 }
 
+double sanafe::schedule_neuroscale_update_core_timestamp(const size_t core,
+        const double neuron_processing_latency, Scheduler &scheduler,
+        const double message_processing_latency)
+{
+    // Neuron and input-message stages overlap. Shared-resource contention
+    // is approximated by the larger workload.
+    const double core_latency =
+            std::max(neuron_processing_latency, message_processing_latency);
+
+    // Latest fan-in completion at the preceding timestep.
+    double max_fan_in = 0.0;
+    for (const auto fan_in : scheduler.core_fan_in.at(core))
+    {
+        // cppcheck-suppress useStlAlgorithm
+        max_fan_in = std::max(
+                max_fan_in, scheduler.core_timing_histories[fan_in].at(0UL));
+    }
+    // Latest fan-out completion allowed by the advance window.
+    double max_fan_out = 0.0;
+    for (const auto fan_out : scheduler.core_fan_out.at(core))
+    {
+        // cppcheck-suppress useStlAlgorithm
+        max_fan_out = std::max(max_fan_out,
+                scheduler.core_timing_histories[fan_out].at(
+                        scheduler.max_steps_async - 1UL));
+    }
+    const double prev_time = scheduler.core_timing_histories[core].at(0UL);
+    // Only sync work that cannot overlap local processing delays a
+    // dependency. Keep self progress independent of this additional delay.
+    const double sync_cost = scheduler.core_sync_costs.at(core);
+    const double sync_delay =
+            std::clamp(message_processing_latency + sync_cost - core_latency,
+                    0.0, sync_cost);
+    const double timestamp = core_latency + scheduler.latency_timestep_fixed +
+            scheduler.sync_barrier_delay +
+            std::max({prev_time, max_fan_in + sync_delay,
+                    max_fan_out + sync_delay});
+
+    return timestamp;
+}
+
 double sanafe::schedule_messages_timestep_analytical_neuroscale(
         TimestepHandle &ts, Scheduler &scheduler)
 {
@@ -169,37 +211,9 @@ double sanafe::schedule_messages_timestep_analytical_neuroscale(
 
     for (size_t core = 0UL; core < cores; ++core)
     {
-        // Neuron and input-message stages overlap. Shared-resource contention
-        // is approximated by the larger workload.
-        const double core_latency = std::max(neuron_processing_latencies[core],
+        updated_times[core] = schedule_neuroscale_update_core_timestamp(core,
+                neuron_processing_latencies[core], scheduler,
                 message_processing_latencies[core]);
-
-        // Latest fan-in completion at the preceding timestep.
-        double max_fan_in = 0.0;
-        for (const auto fan_in : scheduler.core_fan_in.at(core))
-        {
-            max_fan_in = std::max(max_fan_in,
-                    scheduler.core_timing_histories[fan_in].at(0UL));
-        }
-        // Latest fan-out completion allowed by the advance window.
-        double max_fan_out = 0.0;
-        for (const auto fan_out : scheduler.core_fan_out.at(core))
-        {
-            max_fan_out = std::max(max_fan_out,
-                    scheduler.core_timing_histories[fan_out].at(
-                            scheduler.max_steps_async - 1UL));
-        }
-        const double prev_time = scheduler.core_timing_histories[core].at(0UL);
-        // Only sync work that cannot overlap local processing delays a
-        // dependency. Keep self progress independent of this additional delay.
-        const double sync_cost = scheduler.core_sync_costs.at(core);
-        const double sync_delay = std::clamp(
-                message_processing_latencies[core] + sync_cost - core_latency,
-                0.0, sync_cost);
-        updated_times[core] = core_latency + scheduler.latency_timestep_fixed +
-                scheduler.sync_barrier_delay +
-                std::max({prev_time, max_fan_in + sync_delay,
-                        max_fan_out + sync_delay});
     }
 
     // Update timing for all cores

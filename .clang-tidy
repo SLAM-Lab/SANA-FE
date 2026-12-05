@@ -57,5 +57,8 @@ CheckOptions:
   cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor: true
   cppcoreguidelines-special-member-functions.AllowMissingMoveFunctions: true
 
+  # Bugprone options
+  bugprone-easily-swappable-parameters.ModelImplicitConversions: false
+
 # Format style for fix suggestions (optional)
 FormatStyle: file

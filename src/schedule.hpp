@@ -153,7 +153,7 @@ struct CompareTimesteps
 class TimingHistory
 {
 public:
-    TimingHistory(size_t history_size)
+    explicit TimingHistory(size_t history_size)
             : history(history_size, 0.0)
             , write_idx(history_size - 1UL)
     {
@@ -188,7 +188,7 @@ struct Scheduler
     std::vector<std::thread> scheduler_threads;
 
     TimingModel timing_model{timing_model_detailed};
-    SyncProtocol sync_protocol;
+    SyncProtocol sync_protocol{SyncProtocol::sync_barrier};
     size_t noc_width_in_tiles{0UL};
     size_t noc_height_in_tiles{0UL};
     size_t buffer_size{1UL};
@@ -274,6 +274,7 @@ void schedule_handle_message(Message &m, const Scheduler &scheduler, NetworkOnCh
 double schedule_push_next_message(std::vector<MessageFifo> &messages_sent_per_core, MessagePriorityQueue &priority, const Message &current_message);
 void noc_update_message_tracking(const Message &m, NetworkOnChipState &noc, bool entering_noc);
 void noc_update_all_tracked_messages(double t, NetworkOnChipState &noc);
+double schedule_neuroscale_update_core_timestamp(const size_t core, const double neuron_processing_latency, Scheduler &scheduler, const double message_processing_latency);
 
 // TODO: in the future, allow these strings to be setup dynamically. That way
 //  the user can specify the NoC parameters within the architecture

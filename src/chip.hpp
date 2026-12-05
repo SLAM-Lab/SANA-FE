@@ -12,6 +12,7 @@
 #define CHIP_HEADER_INCLUDED_
 
 #include <atomic>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -22,6 +23,8 @@
 #include <memory>
 #include <optional>
 #include <ostream>
+#include <set>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -76,7 +79,7 @@ public:
     SpikingChip &operator=(SpikingChip &&other) = delete;
     RunData sim(long int timesteps = 1, TimingModel timing_model = timing_model_detailed, int scheduler_thread_count = 1, TraceFlags trace_flags = TraceFlags(), const std::string &output_dir = "", bool force_sync_barrier = true);
     void step(Scheduler &scheduler, bool force_sync = true);
-    [[nodiscard]] double calculate_core_sync_latency(const Core &core) const;
+    [[nodiscard]] static double sim_calculate_sync_cost(const SyncActivity &activity, const SyncMetrics &costs);
     void load(const SpikingNetwork &net, bool overwrite = true);
     void reset();
     void flush_timestep_data(RunData &rd, Scheduler &scheduler);
@@ -97,6 +100,7 @@ public:
     long int get_total_timesteps() const noexcept { return total_timesteps; }
     static void update_run_data(RunData &rd, const Timestep &ts);
     std::map<std::string, double> sim_trace_get_optional_traces();
+    [[nodiscard]] SyncActivity sync_activity(const Core &core) const;
 
     static void sim_trace_write_spike_header(std::ostream &spike_trace_file);
     void sim_trace_write_potential_header(std::ostream &potential_trace_file);
@@ -175,6 +179,9 @@ private:
 
     // Private helper routines
     //
+    // Sanity checks
+    void validate_sync_costs();
+
     // Chip SNN programming and clearing
     void clear_hw();
     void map_neurons(const SpikingNetwork &net);
@@ -194,8 +201,6 @@ private:
     void sim_calculate_ts_energy(Timestep &ts);
     double sim_calculate_tile_energy(Timestep &ts, Tile &tile) const;
     double sim_calculate_core_energy(Timestep &ts, Core &core) const;
-    [[nodiscard]] SyncActivity sync_activity(const Core &core) const;
-    [[nodiscard]] double sim_calculate_core_sync_energy(const Core &core) const;
     void sim_update_total_energy_and_counts(const Timestep &ts);
     void update_simulator_timings(const SimTimings &timings);
 
@@ -204,7 +209,7 @@ private:
     void sim_print_axon_summary() const noexcept;
 
     // Axon allocation
-    void sim_create_neuron_axons(MappedNeuron &pre_neuron);
+    static void sim_create_neuron_axons(MappedNeuron &pre_neuron);
     static void sim_allocate_axon(MappedNeuron &pre_neuron, Core &post_core);
     static void sim_add_connection_to_axon(MappedConnection &con, Core &post_core);
     static std::set<Core *> sim_get_post_synaptic_cores(const MappedNeuron &neuron);
@@ -215,7 +220,7 @@ private:
     void forced_updates(const Timestep &ts);
     void receive_message(Message &m);
     static void process_message(Timestep &ts, Core &core, size_t stage, bool receiving);
-    static void process_neuron(Timestep &ts, Core &core, size_t stage, size_t first_stage);
+    static void process_neuron(Timestep &ts, Core &core, size_t stage, size_t first_neuron_processing_stage);
     static void buffer_synapse_results(Core &core);
     static void axon_lookups(Core &core);
     static PipelineResult process_unit(PipelineUnit &unit, Timestep &ts, MappedNeuron &n, std::optional<MappedConnection *> con, const PipelineResult &input);
@@ -223,6 +228,7 @@ private:
     PipelineResult pipeline_process_axon_out(Timestep &ts, MappedNeuron &n);
 
     // Spike/potential/message traces
+    void sim_open_traces(const TraceFlags trace_flags, const std::string &output_dir);
     void sim_sort_and_record_messages(const Timestep &ts);
     std::ofstream sim_trace_open_perf_trace(const std::filesystem::path &out_dir);
     static std::ofstream sim_trace_open_spike_trace(const std::filesystem::path &out_dir);

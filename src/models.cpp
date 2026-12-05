@@ -19,7 +19,6 @@
 
 #include "arch.hpp"
 #include "attribute.hpp"
-#include "core.hpp"
 #include "mapped.hpp"
 #include "models.hpp"
 #include "pipeline.hpp"
@@ -97,8 +96,7 @@ sanafe::PipelineResult sanafe::NeuroScaleSynapseModel::update(
                         1UL;
         if (scan_length > scanned_axons)
         {
-            const double extra =
-                    static_cast<double>(scan_length - scanned_axons);
+            const auto extra = static_cast<double>(scan_length - scanned_axons);
             energy_cost += energy_scan_axon * extra;
             latency += latency_scan_axon * extra;
             scanned_axons = scan_length;
@@ -1248,6 +1246,7 @@ unsigned int sanafe::NeuroScaleRwModel::lfsr()
     unsigned int bit = 0U;
     for (const unsigned int tap : taps.at(lfsr_bits))
     {
+        // cppcheck-suppress useStlAlgorithm
         bit ^= (lfsr_state >> tap) & 1U;
     }
     lfsr_state = (bit << (lfsr_bits - 1U)) | (lfsr_state >> 1U);
@@ -1263,7 +1262,7 @@ long int sanafe::NeuroScaleRwModel::probability_code(
         return cx.prob_spike;
     }
     const double p = std::min(std::max(cx.spike_probability, 0.0), 1.0);
-    return static_cast<long int>(std::lround(p * static_cast<double>(always)));
+    return std::lround(p * static_cast<double>(always));
 }
 
 sanafe::PipelineResult sanafe::NeuroScaleRwModel::update(
