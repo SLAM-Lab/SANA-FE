@@ -60,6 +60,12 @@ sanafe::TimingModelFunc get_model_function(
         throw std::invalid_argument("Unknown timing model");
     }
 }
+
+// Move one tile along a dimension-order route, in the direction of increment
+size_t route_step(const size_t position, const int increment) noexcept
+{
+    return (increment > 0) ? (position + 1UL) : (position - 1UL);
+}
 }
 
 void sanafe::TimingHistory::push(const double t)
@@ -689,9 +695,11 @@ void sanafe::NetworkOnChipState::update_message_density(
 
     auto [x_increment, y_increment] = get_route_xy_increments(message);
     size_t prev_direction = sanafe::ndirections + (message.src_core_offset);
-    for (size_t x = message.src_x; x != message.dest_x; x += x_increment)
+    for (size_t x = message.src_x; x != message.dest_x;
+            x = route_step(x, x_increment))
     {
-        const int direction = (x_increment > 0) ? sanafe::east : sanafe::west;
+        const size_t direction = (x_increment > 0) ? sanafe::east :
+                                                     sanafe::west;
         if (x == message.src_x)
         {
             const size_t link = sanafe::ndirections + (message.src_core_offset);
@@ -703,9 +711,11 @@ void sanafe::NetworkOnChipState::update_message_density(
         }
         prev_direction = direction;
     }
-    for (size_t y = message.src_y; y != message.dest_y; y += y_increment)
+    for (size_t y = message.src_y; y != message.dest_y;
+            y = route_step(y, y_increment))
     {
-        const int direction = (y_increment > 0) ? sanafe::north : sanafe::south;
+        const size_t direction = (y_increment > 0) ? sanafe::north :
+                                                     sanafe::south;
         if ((message.src_x == message.dest_x) && (y == message.src_y))
         {
             const size_t link = sanafe::ndirections + message.src_core_offset;
@@ -742,9 +752,10 @@ double sanafe::NetworkOnChipState::calculate_route_congestion(
     double flow_density = 0.0;
 
     size_t prev_direction = sanafe::ndirections + (m.src_core_offset);
-    for (size_t x = m.src_x; x != m.dest_x; x += x_increment)
+    for (size_t x = m.src_x; x != m.dest_x; x = route_step(x, x_increment))
     {
-        const int direction = (x_increment > 0) ? sanafe::east : sanafe::west;
+        const size_t direction = (x_increment > 0) ? sanafe::east :
+                                                     sanafe::west;
         if (x == m.src_x)
         {
             const size_t link = sanafe::ndirections + m.src_core_offset;
@@ -757,9 +768,10 @@ double sanafe::NetworkOnChipState::calculate_route_congestion(
         prev_direction = direction;
     }
 
-    for (size_t y = m.src_y; y != m.dest_y; y += y_increment)
+    for (size_t y = m.src_y; y != m.dest_y; y = route_step(y, y_increment))
     {
-        const int direction = (y_increment > 0) ? sanafe::north : sanafe::south;
+        const size_t direction = (y_increment > 0) ? sanafe::north :
+                                                     sanafe::south;
         if (m.src_x == m.dest_x && y == m.src_y)
         {
             const size_t link = sanafe::ndirections + m.src_core_offset;

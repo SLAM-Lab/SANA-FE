@@ -29,8 +29,8 @@ std::string_view get_next_arg(
 }
 
 // NOLINTNEXTLINE(readability-function-size)
-int parse_flag(const std::vector<std::string> &args, const size_t current_idx,
-        OptionalProgramFlags &flags)
+size_t parse_flag(const std::vector<std::string> &args,
+        const size_t current_idx, OptionalProgramFlags &flags)
 {
     const std::string_view arg = args.at(current_idx);
     if (arg.empty() || arg.at(0) != '-')
@@ -38,19 +38,19 @@ int parse_flag(const std::vector<std::string> &args, const size_t current_idx,
         INFO("Invalid flag, should start with '-'");
         return 0;
     }
-    if (arg.length() < 2)
+    if (arg.length() < 2UL)
     {
         INFO("Invalid flag, too short");
-        return 0;
+        return 0UL;
     }
 
-    int args_consumed = 1;
+    size_t args_consumed = 1UL;
     // Ignore the first character (arg[0]), which we know is a dash. Parse the
     //  character and fields immediately after
     switch (arg.at(1))
     {
     case 'o': {
-        args_consumed = 2;
+        args_consumed = 2UL;
         flags.output_dir =
                 std::filesystem::path(get_next_arg(args, current_idx));
         INFO("Writing output to %s\n", flags.output_dir.string().c_str());
@@ -69,7 +69,7 @@ int parse_flag(const std::vector<std::string> &args, const size_t current_idx,
         flags.record_spikes = true;
         break;
     case 't':
-        args_consumed = 2;
+        args_consumed = 2UL;
         flags.timing_model =
                 sanafe::parse_timing_model(get_next_arg(args, current_idx));
         break;
@@ -80,7 +80,7 @@ int parse_flag(const std::vector<std::string> &args, const size_t current_idx,
         flags.record_neuron_state = true;
         break;
     case 'N':
-        args_consumed = 2;
+        args_consumed = 2UL;
 #ifndef HAVE_OPENMP
         INFO("Warning: multiple threads not supported; flag ignored");
         INFO("Processing threads:%d (default)\n", flags.processing_threads);
@@ -94,7 +94,7 @@ int parse_flag(const std::vector<std::string> &args, const size_t current_idx,
 #endif
         break;
     case 'S':
-        args_consumed = 2;
+        args_consumed = 2UL;
         flags.scheduler_threads = std::min(flags.total_threads_available,
                 std::stoi(std::string(get_next_arg(args, current_idx))));
         INFO("Setting scheduling threads to %d\n", flags.scheduler_threads);
@@ -137,8 +137,8 @@ OptionalProgramFlags parse_command_line_flags(
         }
         try
         {
-            const int args_consumed = parse_flag(args, current_idx, flags);
-            if (args_consumed == 0)
+            const size_t args_consumed = parse_flag(args, current_idx, flags);
+            if (args_consumed == 0UL)
             {
                 break; // Error while parsing flag
             }
@@ -157,7 +157,7 @@ OptionalProgramFlags parse_command_line_flags(
 }
 
 RequiredProgramArgs parse_required_args(
-        const std::vector<std::string> &args, const int optional_flags)
+        const std::vector<std::string> &args, const size_t optional_flags)
 {
     RequiredProgramArgs required_args;
 

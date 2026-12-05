@@ -61,7 +61,7 @@ void parallel_for_each_core(
 #pragma omp parallel for schedule(dynamic)
 #endif
     // NOLINTNEXTLINE(modernize-loop-convert)
-    for (int idx = 0; idx < static_cast<int>(core_list.size()); idx++)
+    for (size_t idx = 0UL; idx < core_list.size(); idx++)
     {
         try
         {
@@ -1082,8 +1082,8 @@ double sanafe::SpikingChip::pipeline_process_axon_in(
         Core &core, const Message &m)
 {
     assert(m.dest_axon_hw >= 0);
-    assert(static_cast<size_t>(m.dest_axon_hw) < core.axon_in_hw.size());
-    AxonInUnit &axon_unit = core.axon_in_hw.at(m.dest_axon_hw);
+    size_t axon_idx = static_cast<size_t>(m.dest_axon_hw);
+    AxonInUnit &axon_unit = core.axon_in_hw.at(axon_idx);
     axon_unit.spike_messages_in++;
 
     return axon_unit.latency_spike_message;

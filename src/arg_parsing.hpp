@@ -16,7 +16,7 @@ struct OptionalProgramFlags
     bool record_perf{false};
     bool record_messages{false};
     bool use_netlist_format{false};
-    int total_args_parsed{0};
+    size_t total_args_parsed{0UL};
     int total_threads_available{1}; // NOLINT(misc-const-correctness)
     int processing_threads{1};
     int scheduler_threads{0};
@@ -47,7 +47,7 @@ struct RequiredProgramArgs
 OptionalProgramFlags parse_command_line_flags(const std::vector<std::string>& args);
 
 // Parses required positional arguments (architecture file, network file, timesteps)
-RequiredProgramArgs parse_required_args(const std::vector<std::string> &args, const int optional_flags);
+RequiredProgramArgs parse_required_args(const std::vector<std::string> &args, const size_t optional_flags);
 
 // Converts (argc, argv) to std::vector<std::string>
 std::vector<std::string> program_args_to_vector(const int argc, const char *argv[]);

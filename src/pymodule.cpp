@@ -614,6 +614,20 @@ std::string pypipeline_unit_config_repr(
     return repr;
 }
 
+// Convert a Python index to a array index, counting from the end if negative.
+//  Raises IndexError when out of range, as Python sequences do
+size_t pyconvert_index(const pybind11::handle index, const size_t size)
+{
+    const auto i = pybind11::cast<pybind11::ssize_t>(index);
+    const auto count = static_cast<pybind11::ssize_t>(size);
+    const pybind11::ssize_t position = (i < 0) ? (i + count) : i;
+    if ((position < 0) || (position >= count))
+    {
+        throw pybind11::index_error("neuron index out of range");
+    }
+    return static_cast<size_t>(position);
+}
+
 pybind11::dict pydescribe_pipeline_unit(sanafe::PipelineUnit &hw)
 {
     pybind11::dict d;
@@ -974,13 +988,7 @@ public:
         if (pybind11::isinstance<pybind11::int_>(index))
         {
             // Integer indexing: return a single PyNeuronRef
-            const auto i = pybind11::cast<long>(index);
-            const size_t idx = (i < 0) ? (group_->neurons.size() + i) :
-                                         static_cast<size_t>(i);
-            if (idx >= group_->neurons.size())
-            {
-                throw pybind11::index_error();
-            }
+            const size_t idx = pyconvert_index(index, group_->neurons.size());
             // Return a PyNeuronRef, holding onto the group_ref_ to keep the
             //  NeuronGroup alive
             return pybind11::cast(
@@ -1178,15 +1186,8 @@ PYBIND11_MODULE(sanafecpp, m)
                                 pybind11::cast<sanafe::NeuronGroup &>(self_obj);
                         if (pybind11::isinstance<pybind11::int_>(index))
                         {
-                            // Integer indexing (supports negative indices)
-                            const auto i = pybind11::cast<long>(index);
-                            const size_t idx = (i < 0) ?
-                                    (self.neurons.size() + i) :
-                                    static_cast<size_t>(i);
-                            if (idx >= self.neurons.size())
-                            {
-                                throw pybind11::index_error();
-                            }
+                            const size_t idx =
+                                    pyconvert_index(index, self.neurons.size());
                             // Return a NeuronRef that keeps the group reference
                             //  alive
                             return pybind11::cast(

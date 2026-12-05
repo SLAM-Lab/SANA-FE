@@ -72,7 +72,7 @@ size_t sanafe::PipelineUnit::add_connection(MappedConnection &con)
 
     // Allow the implemented h/w unit to add its own tracking for each
     //  connection if needed
-    con.mapped_synapse_hw_address = connection_count;
+    con.mapped_synapse_hw_address = static_cast<size_t>(connection_count);
     track_connection(con.mapped_synapse_hw_address, con);
 
     is_used = true;
@@ -97,7 +97,7 @@ size_t sanafe::PipelineUnit::add_neuron()
     neuron_count++;
     is_used = true;
 
-    return (neuron_count - 1);
+    return static_cast<size_t>(neuron_count - 1);
 }
 
 sanafe::PipelineResult sanafe::PipelineUnit::process(Timestep &ts,

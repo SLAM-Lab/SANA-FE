@@ -364,13 +364,13 @@ void sanafe::MultiTapModel1D::print_taps()
 void sanafe::MultiTapModel1D::input_current(
         const double current, const std::optional<size_t> synapse_address)
 {
-    constexpr int default_tap = 0;
+    constexpr size_t default_tap = 0UL;
 
-    int tap = default_tap;
+    size_t tap = default_tap;
     if (synapse_address.has_value() &&
             synapse_address.value() < synapse_to_tap.size())
     {
-        tap = synapse_to_tap[synapse_address.value()];
+        tap = static_cast<size_t>(synapse_to_tap[synapse_address.value()]);
     }
     if ((tap < 0) || (static_cast<size_t>(tap) >= tap_voltages.size()))
     {
@@ -379,7 +379,7 @@ void sanafe::MultiTapModel1D::input_current(
     }
 
     tap_voltages[tap] += current;
-    TRACE2(MODELS, "Adding current:%lf to tap %d\n", current, tap);
+    TRACE2(MODELS, "Adding current:%lf to tap %zu\n", current, tap);
 }
 
 sanafe::PipelineResult sanafe::MultiTapModel1D::update(
@@ -416,8 +416,10 @@ void sanafe::MultiTapModel1D::set_attribute_neuron(const size_t /*address*/,
 {
     if (attribute_name == "taps")
     {
-        const size_t n_taps = static_cast<int>(param);
-        if (n_taps == 0)
+        const int int_param = static_cast<int>(param);
+        // size_t cast not supported for attributes, so do cast in two steps
+        const size_t n_taps = static_cast<size_t>(int_param);
+        if (n_taps == 0UL)
         {
             throw std::invalid_argument("Number of taps must be > 0\n");
         }

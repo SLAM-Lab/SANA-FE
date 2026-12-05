@@ -36,7 +36,7 @@ int main(int argc, const char *argv[])
              "<network description> <timesteps>\n");
         return 1;
     }
-    argc -= optional_flags.total_args_parsed;
+    argc -= static_cast<int>(optional_flags.total_args_parsed);
     if (argc < RequiredProgramArgs::program_nargs)
     {
         INFO("Usage: ./sim [-mnopstvNS] <arch description> <network description> "
