@@ -1082,7 +1082,7 @@ double sanafe::SpikingChip::pipeline_process_axon_in(
         Core &core, const Message &m)
 {
     assert(m.dest_axon_hw >= 0);
-    size_t axon_idx = static_cast<size_t>(m.dest_axon_hw);
+    const size_t axon_idx = static_cast<size_t>(m.dest_axon_hw);
     AxonInUnit &axon_unit = core.axon_in_hw.at(axon_idx);
     axon_unit.spike_messages_in++;
 

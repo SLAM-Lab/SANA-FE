@@ -372,9 +372,9 @@ void sanafe::MultiTapModel1D::input_current(
     {
         tap = static_cast<size_t>(synapse_to_tap[synapse_address.value()]);
     }
-    if ((tap < 0) || (static_cast<size_t>(tap) >= tap_voltages.size()))
+    if (tap >= tap_voltages.size())
     {
-        const std::string error("Tap should be >= 0 and less than taps.\n");
+        const std::string error("Tap number should be less than total taps.\n");
         throw std::logic_error(error);
     }
 
@@ -418,7 +418,7 @@ void sanafe::MultiTapModel1D::set_attribute_neuron(const size_t /*address*/,
     {
         const int int_param = static_cast<int>(param);
         // size_t cast not supported for attributes, so do cast in two steps
-        const size_t n_taps = static_cast<size_t>(int_param);
+        const auto n_taps = static_cast<size_t>(int_param);
         if (n_taps == 0UL)
         {
             throw std::invalid_argument("Number of taps must be > 0\n");

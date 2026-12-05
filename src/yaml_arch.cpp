@@ -436,6 +436,17 @@ void sanafe::description_parse_tile_section_yaml(const ryml::Parser &parser,
 
 namespace
 {
+size_t yaml_check_positive(const ryml::Parser &parser,
+        const ryml::ConstNodeRef node, const std::string &key, const int value)
+{
+    if (value < 1)
+    {
+        throw sanafe::YamlDescriptionParsingError(
+                "'" + key + "' must be at least 1", parser, node);
+    }
+    return static_cast<size_t>(value);
+}
+
 void yaml_set_optional_value(
         const ryml::ConstNodeRef node, const std::string &key, double &value)
 {
@@ -496,20 +507,22 @@ sanafe::description_parse_noc_configuration_yaml(
         const ryml::Parser &parser, const ryml::ConstNodeRef noc_attributes)
 {
     NetworkOnChipConfiguration noc;
-    noc.width_in_tiles =
-            yaml_required_field<int>(parser, noc_attributes, "width");
-    noc.height_in_tiles =
-            yaml_required_field<int>(parser, noc_attributes, "height");
-    noc.link_buffer_size = yaml_required_field<int>(
-            parser, noc_attributes, "link_buffer_size");
+    for (const auto &[key, field] : {std::pair{"width", &noc.width_in_tiles},
+                 std::pair{"height", &noc.height_in_tiles},
+                 std::pair{"link_buffer_size", &noc.link_buffer_size}})
+    {
+        *field = yaml_check_positive(parser, noc_attributes, key,
+                yaml_required_field<int>(parser, noc_attributes, key));
+    }
 
     const std::string sync_protocol_str =
             yaml_optional_field<std::string>(noc_attributes, "sync_protocol")
                     .value_or("barrier");
     noc.sync_protocol = yaml_parse_sync_protocol(sync_protocol_str);
-    noc.max_steps_async =
+    noc.max_steps_async = yaml_check_positive(parser, noc_attributes,
+            "max_steps_async",
             yaml_optional_field<int>(noc_attributes, "max_steps_async")
-                    .value_or(1UL);
+                    .value_or(1));
 
     const auto energy_fixed =
             noc_attributes.find_child("energy_timestep_fixed");
@@ -652,10 +665,14 @@ sanafe::Architecture sanafe::description_parse_arch_file_yaml(std::ifstream &fp)
     fp.seekg(0, std::ios::end);
     const std::streampos file_size = fp.tellg();
     fp.seekg(0, std::ios::beg);
+    if (file_size < 0)
+    {
+        throw std::runtime_error("Error reading file size");
+    }
 
     // Allocate memory
     std::string file_content;
-    file_content.reserve(file_size);
+    file_content.reserve(static_cast<size_t>(file_size));
 
     // Read the file
     file_content.assign((std::istreambuf_iterator<char>(fp)),

@@ -83,7 +83,7 @@ sanafe::SpikingNetwork sanafe::yaml_parse_network_file(
 
     // Allocate memory
     std::string file_content;
-    file_content.reserve(file_size);
+    file_content.reserve(static_cast<size_t>(file_size));
 
     // Read the file
     file_content.assign((std::istreambuf_iterator<char>(fp)),
@@ -686,11 +686,19 @@ bool sanafe::yaml_parse_sparse_attribute(const std::string attribute_name,
 
                 if (src_target_vec.size() == 2)
                 {
-                    const size_t source_id =
+                    const int source_id =
                             static_cast<int>(src_target_vec.at(0));
-                    const size_t target_id =
+                    const int target_id =
                             static_cast<int>(src_target_vec.at(1));
-                    source_dest_id_pairs.emplace_back(source_id, target_id);
+                    if ((source_id < 0) || (target_id < 0))
+                    {
+                        throw YamlDescriptionParsingError(
+                                "Neuron ids must not be negative", parser,
+                                node);
+                    }
+                    source_dest_id_pairs.emplace_back(
+                            static_cast<size_t>(source_id),
+                            static_cast<size_t>(target_id));
                 }
                 else
                 {
