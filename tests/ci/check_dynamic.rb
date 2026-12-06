@@ -67,8 +67,16 @@ log_files.each do |filename|
   path = File.join(mem_log_dir, filename)
   contents = File.read(path)
 
-  if contents.include?("definitely lost")
+  # Check the counts in the Valgrind summary:
+  #  "definitely lost: 0 bytes in 0 blocks" and "ERROR SUMMARY: 0 errors"
+  lost = contents.scan(/definitely lost: ([\d,]+) bytes/).flatten
+  errors = contents.scan(/ERROR SUMMARY: ([\d,]+) errors/).flatten
+  if lost.any? { |n| n.delete(",").to_i > 0 }
     puts "[#{label}] Leak detected in #{filename}"
+    leaks_found = true
+  end
+  if errors.any? { |n| n.delete(",").to_i > 0 }
+    puts "[#{label}] Memory errors detected in #{filename}"
     leaks_found = true
   end
 end
