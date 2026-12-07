@@ -181,6 +181,7 @@ sanafe::PipelineUnitConfiguration &
 sanafe::CoreConfiguration::create_hardware_unit(
         std::string unit_name, const ModelInfo &model_details)
 {
+    pipeline_hw_index[unit_name] = pipeline_hw.size();
     pipeline_hw.emplace_back(model_details, unit_name);
     PipelineUnitConfiguration &new_hw = pipeline_hw.back();
 

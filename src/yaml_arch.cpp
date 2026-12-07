@@ -154,9 +154,12 @@ void sanafe::yaml_merge_or_create_hardware_unit(CoreConfiguration &parent_core,
         const std::string_view &section)
 {
     bool hw_exists = false;
-    for (PipelineUnitConfiguration &hw : parent_core.pipeline_hw)
+    const auto found = parent_core.pipeline_hw_index.find(name);
+    if ((found != parent_core.pipeline_hw_index.end()) &&
+            (found->second < parent_core.pipeline_hw.size()) &&
+            (parent_core.pipeline_hw[found->second].name == name))
     {
-        if (hw.name == name)
+        PipelineUnitConfiguration &hw = parent_core.pipeline_hw[found->second];
         {
             hw_exists = true;
             yaml_set_implements_flag(hw, section);
@@ -178,7 +181,6 @@ void sanafe::yaml_merge_or_create_hardware_unit(CoreConfiguration &parent_core,
                 hw.model_info.plugin_library_path =
                         model_details.plugin_library_path;
             }
-            break;
         }
     }
 
@@ -204,9 +206,26 @@ void sanafe::yaml_parse_pipeline_entry(const ryml::Parser &parser,
         range = yaml_parse_range(name);
     }
 
+    // Parse attributes once per range and then duplicate
+    const bool is_processing_unit = (type == "synapse") ||
+            (type == "dendrite") || (type == "soma");
+    if (is_processing_unit && (range.second > range.first))
+    {
+        const ModelInfo model = yaml_parse_processing_unit_attributes(
+                parser, unit_node.find_child("attributes"));
+        const std::string prefix = name.substr(0, name.find('['));
+        parent_core.pipeline_hw.reserve(parent_core.pipeline_hw.size() +
+                (range.second - range.first) + 1UL);
+        for (size_t i = range.first; i <= range.second; ++i)
+        {
+            ModelInfo unit_model = model; // merge() consumes its argument
+            yaml_merge_or_create_hardware_unit(parent_core,
+                    prefix + '[' + std::to_string(i) + ']', unit_model, type);
+        }
+        return;
+    }
+
     // Parse the same entry for each unit in the range
-    // Note: We re-parse the YAML node for each iteration rather than
-    // copying objects for simplicity, as the iteration count is typically small
     for (size_t i = range.first; i <= range.second; ++i)
     {
         // Generate unique name for each unit in the range
@@ -314,8 +333,25 @@ void sanafe::description_parse_core_section_yaml(const ryml::Parser &parser,
     {
         const std::string name = core_name.substr(0, core_name.find('[')) +
                 '[' + std::to_string(c) + ']';
+        // Every core in a range is identical apart from its name and address.
+        //  Parse the node once into a cache which is copied N times
+        const size_t node_key = core_node.id();
+        auto cached = parsed_core_templates().find(node_key);
+        if (cached != parsed_core_templates().end())
+        {
+            const CoreConfiguration &config = cached->second;
+            CoreConfiguration &core =
+                    arch.create_core(name, parent_tile_id, config.pipeline);
+            core.axon_in = config.axon_in;
+            core.pipeline_hw = config.pipeline_hw;
+            core.pipeline_hw_index = config.pipeline_hw_index;
+            core.axon_out = config.axon_out;
+            continue;
+        }
         description_parse_core_yaml(
                 parser, core_node, parent_tile_id, arch, name);
+        const TileConfiguration &tile = arch.tiles.at(parent_tile_id);
+        parsed_core_templates().emplace(node_key, tile.cores.back());
     }
 }
 
@@ -610,9 +646,24 @@ sanafe::SyncProtocol sanafe::yaml_parse_sync_protocol(
     return sync_protocol;
 }
 
+std::map<size_t, sanafe::CoreConfiguration> &sanafe::parsed_core_templates()
+{
+    // Valid only while one architecture file is being parsed
+    thread_local std::map<size_t, CoreConfiguration> templates;
+    return templates;
+}
+
 sanafe::Architecture sanafe::description_parse_arch_section_yaml(
         const ryml::Parser &parser, const ryml::ConstNodeRef arch_node)
 {
+    parsed_core_templates().clear();
+    struct ClearTemplates
+    {
+        ~ClearTemplates()
+        {
+            parsed_core_templates().clear();
+        }
+    } clear_on_exit;
     if (arch_node.invalid())
     {
         throw YamlDescriptionParsingError(

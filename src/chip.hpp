@@ -72,6 +72,8 @@ public:
 
     explicit SpikingChip(const Architecture &arch);
     ~SpikingChip();
+    // Flush and close any open trace files (also done by the destructor)
+    void close_traces();
     // Do not allow copying
     SpikingChip(const SpikingChip &copy) = delete;
     SpikingChip(SpikingChip &&other) = delete;
@@ -101,6 +103,8 @@ public:
     static void update_run_data(RunData &rd, const Timestep &ts);
     std::map<std::string, double> sim_trace_get_optional_traces();
     [[nodiscard]] SyncActivity sync_activity(const Core &core) const;
+    // Sorted list of enabled (optional) perf traces
+    std::optional<std::vector<std::pair<std::string, const double *>>> optional_trace_sources;
 
     static void sim_trace_write_spike_header(std::ostream &spike_trace_file);
     void sim_trace_write_potential_header(std::ostream &potential_trace_file);

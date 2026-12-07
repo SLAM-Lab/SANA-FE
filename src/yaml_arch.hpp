@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <fstream>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 
@@ -35,6 +36,7 @@ Architecture description_parse_arch_section_yaml(const ryml::Parser &parser, rym
 
 void description_parse_tile_section_yaml(const ryml::Parser &parser, ryml::ConstNodeRef tile_node, Architecture &arch);
 void description_parse_core_section_yaml(const ryml::Parser &parser, ryml::ConstNodeRef core_node, size_t parent_tile_id, Architecture &arch);
+std::map<size_t, CoreConfiguration> &parsed_core_templates();
 void description_parse_core_yaml(const ryml::Parser &parser, ryml::ConstNodeRef core_node, size_t parent_tile_id, Architecture &arch, const std::string_view &name);
 
 void yaml_parse_axon_in(const ryml::Parser &parser, ryml::ConstNodeRef axon_in_node, CoreConfiguration &parent_core,  const std::string_view & /*type*/, const std::string &name);

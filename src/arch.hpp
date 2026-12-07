@@ -29,6 +29,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include <vector>
 
 #include "attribute.hpp"
@@ -184,6 +185,8 @@ struct CoreConfiguration
     std::vector<AxonInConfiguration> axon_in;
     std::vector<PipelineUnitConfiguration> pipeline_hw;
     std::vector<AxonOutConfiguration> axon_out;
+    // Reverse h/w unit name to index lookup
+    std::unordered_map<std::string, size_t> pipeline_hw_index;
 
     AxonInConfiguration &create_axon_in(std::string axon_name, const AxonInPowerMetrics &power_metrics);
     PipelineUnitConfiguration &create_hardware_unit(std::string unit_name, const ModelInfo &model_details);

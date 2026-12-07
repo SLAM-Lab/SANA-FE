@@ -5,8 +5,10 @@
 //  chip.cpp
 
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cassert>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -150,6 +152,12 @@ sanafe::SpikingChip::SpikingChip(const Architecture &arch)
 
 sanafe::SpikingChip::~SpikingChip()
 {
+    close_traces();
+    chip_count--;
+}
+
+void sanafe::SpikingChip::close_traces()
+{
     // Close any open trace files
     if (spike_trace.is_open())
     {
@@ -167,8 +175,10 @@ sanafe::SpikingChip::~SpikingChip()
     {
         message_trace.close();
     }
-
-    chip_count--;
+    if (neuron_trace.is_open())
+    {
+        neuron_trace.close();
+    }
 }
 
 void sanafe::SpikingChip::validate_sync_costs()
@@ -646,6 +656,7 @@ sanafe::RunData sanafe::SpikingChip::sim(const long int timesteps,
 {
     RunData rd(total_timesteps + 1);
     rd.timesteps_executed += timesteps;
+    optional_trace_sources.reset();
 
     Scheduler scheduler;
     scheduler.noc_width_in_tiles = noc_width_in_tiles;
@@ -2011,6 +2022,9 @@ void sanafe::SpikingChip::sim_trace_record_spikes(
             }
         }
     }
+    // One flush per time-step, not per spike (a write syscall per spike
+    //  dominated the run time of spike-heavy simulations)
+    spike_trace_file.flush();
 }
 
 void sanafe::SpikingChip::sim_trace_record_potentials(
@@ -2022,6 +2036,11 @@ void sanafe::SpikingChip::sim_trace_record_potentials(
     TRACE1(CHIP, "Recording potential for timestep: %ld\n", timestep);
     potential_trace_file << timestep << ",";
 
+    // Format into a single buffer with std::to_chars then write it once; this
+    //  saves on per-value ostream formatting which quickly becomes expensive
+    thread_local std::string line;
+    line.clear();
+    std::array<char, 64> number{};
     long int potential_probe_count = 0;
     for (const auto &[group_name, group_neurons] : mapped_neuron_groups)
     {
@@ -2029,13 +2048,19 @@ void sanafe::SpikingChip::sim_trace_record_potentials(
         {
             if (neuron.log_potential)
             {
-                potential_trace_file << neuron.soma_hw->get_potential(
+                const double v = neuron.soma_hw->get_potential(
                         neuron.mapped_soma_hw_address);
-                potential_trace_file << ',';
+                const auto res = std::to_chars(number.data(),
+                        number.data() + number.size(), v,
+                        std::chars_format::general, 6);
+                line.append(number.data(), res.ptr);
+                line.push_back(',');
                 potential_probe_count++;
             }
         }
     }
+    potential_trace_file.write(
+            line.data(), static_cast<std::streamsize>(line.size()));
 
     // Each timestep takes up a line in the respective csv file
     if (potential_probe_count > 0)
@@ -2104,10 +2129,41 @@ void sanafe::SpikingChip::sim_trace_record_perf(
     perf_trace_file << std::scientific << ts.total_energy;
     // Finish with the optional traces, which can be enabled or disabled per
     //  tile, core, or pipeline h/w unit
-    const auto optional_perf_traces = sim_trace_get_optional_traces();
-    for (const auto &[name, trace] : optional_perf_traces)
+    if (!optional_trace_sources.has_value())
     {
-        perf_trace_file << "," << std::scientific << trace;
+        std::map<std::string, const double *> sources;
+        for (const Tile &t : tiles)
+        {
+            if (t.log_energy)
+            {
+                sources[t.name + ".energy"] = &t.energy;
+            }
+            for (const Core &c : t.cores)
+            {
+                if (c.log_energy)
+                {
+                    sources[t.name + "." + c.name + ".energy"] = &c.energy;
+                }
+                for (const auto &hw : c.pipeline_hw)
+                {
+                    if (hw->log_energy)
+                    {
+                        sources[t.name + "." + c.name + "." + hw->name +
+                                ".energy"] = &hw->energy;
+                    }
+                    if (hw->log_latency)
+                    {
+                        sources[t.name + "." + c.name + "." + hw->name +
+                                ".latency"] = &hw->latency;
+                    }
+                }
+            }
+        }
+        optional_trace_sources.emplace(sources.begin(), sources.end());
+    }
+    for (const auto &[name, source] : optional_trace_sources.value())
+    {
+        perf_trace_file << "," << std::scientific << *source;
     }
     perf_trace_file << "\n";
     perf_trace_file.flush();
