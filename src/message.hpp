@@ -11,6 +11,7 @@
 #include <string>
 
 #include "fwd.hpp"
+#include "interned_string.hpp"
 
 namespace sanafe
 {
@@ -33,7 +34,7 @@ struct Message
     size_t spikes{0UL};
     size_t hops{0UL};
     size_t src_neuron_offset;
-    std::string src_neuron_group_id;
+    InternedString src_neuron_group_id;
     size_t src_x{0UL};
     size_t dest_x{0UL};
     size_t src_y{0UL};

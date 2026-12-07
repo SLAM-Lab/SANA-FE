@@ -1071,19 +1071,31 @@ void sanafe::description_parse_mapping_info(const ryml::Parser &parser,
     {
         if (!info.find_child("synapse").invalid())
         {
-            info["synapse"].load(&n.default_synapse_hw_name);
+            {
+                std::string hw_name;
+                info["synapse"].load(&hw_name);
+                n.default_synapse_hw_name = hw_name;
+            }
             TRACE3(DESCRIPTION, "Parsed default synapse unit name: %s\n",
                     n.default_synapse_hw_name.c_str());
         }
         if (!info.find_child("dendrite").invalid())
         {
-            info["dendrite"].load(&n.dendrite_hw_name);
+            {
+                std::string hw_name;
+                info["dendrite"].load(&hw_name);
+                n.dendrite_hw_name = hw_name;
+            }
             TRACE3(DESCRIPTION, "Parsed dendrite unit name: %s",
                     n.dendrite_hw_name.c_str());
         }
         if (!info.find_child("soma").invalid())
         {
-            info["soma"].load(&n.soma_hw_name);
+            {
+                std::string hw_name;
+                info["soma"].load(&hw_name);
+                n.soma_hw_name = hw_name;
+            }
             TRACE3(DESCRIPTION, "Parsed soma unit name: %s",
                     n.soma_hw_name.c_str());
         }

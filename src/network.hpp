@@ -93,10 +93,10 @@ class Neuron
 public:
     std::vector<Connection> edges_out;
     std::map<std::string, ModelAttribute> model_attributes;
-    std::string soma_hw_name;
-    std::string default_synapse_hw_name;
-    std::string dendrite_hw_name;
-    std::string parent_group_name;
+    InternedString soma_hw_name;
+    InternedString default_synapse_hw_name;
+    InternedString dendrite_hw_name;
+    InternedString parent_group_name;
     SpikingNetwork *parent_net;
     size_t offset{};
     std::optional<CoreAddress> core_address{std::nullopt};

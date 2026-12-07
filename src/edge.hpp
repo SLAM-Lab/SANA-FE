@@ -7,8 +7,8 @@
 //   * InternedString: 8-byte handle to a deduplicated string
 //   * EdgeAttributes: one flat vector holding both the synapse and dendrite
 //      attribute "maps", with inline scalar values
-#ifndef COMPACT_HEADER_INCLUDED_
-#define COMPACT_HEADER_INCLUDED_
+#ifndef EDGE_HEADER_INCLUDED_
+#define EDGE_HEADER_INCLUDED_
 
 #include <algorithm>
 #include <cstdint>
@@ -22,132 +22,10 @@
 #include <unordered_set>
 #include <vector>
 
-#include "attribute.hpp"
+#include "interned_string.hpp"
 
 namespace sanafe
 {
-class InternedString
-{
-public:
-    InternedString() = default;
-    // NOLINTNEXTLINE(google-explicit-constructor)
-    InternedString(const std::string &s)
-            : str(intern(s))
-    {
-    }
-    // NOLINTNEXTLINE(google-explicit-constructor)
-    InternedString(const char *s)
-            : str(intern(std::string(s)))
-    {
-    }
-    InternedString &operator=(const std::string &s)
-    {
-        str = intern(s);
-        return *this;
-    }
-    InternedString &operator=(std::string_view s)
-    {
-        str = intern(std::string(s));
-        return *this;
-    }
-    InternedString &operator=(const char *s)
-    {
-        str = intern(std::string(s));
-        return *this;
-    }
-
-    // NOLINTNEXTLINE(google-explicit-constructor)
-    operator const std::string &() const
-    {
-        return get();
-    }
-    [[nodiscard]] const std::string &get() const
-    {
-        return (str != nullptr) ? *str : empty_string();
-    }
-    [[nodiscard]] const char *c_str() const
-    {
-        return get().c_str();
-    }
-    [[nodiscard]] bool empty() const
-    {
-        return get().empty();
-    }
-    [[nodiscard]] size_t size() const
-    {
-        return get().size();
-    }
-
-    // Different interned strings have unique addresses and so can be compared
-    //  simply by comparing pointers
-    bool operator==(const InternedString &rhs) const
-    {
-        return get_ptr() == rhs.get_ptr();
-    }
-    bool operator!=(const InternedString &rhs) const
-    {
-        return !(*this == rhs);
-    }
-    bool operator==(const std::string &rhs) const
-    {
-        return get() == rhs;
-    }
-    bool operator!=(const std::string &rhs) const
-    {
-        return get() != rhs;
-    }
-    bool operator==(const char *rhs) const
-    {
-        return get() == rhs;
-    }
-    bool operator<(const InternedString &rhs) const
-    {
-        return get() < rhs.get();
-    }
-
-    static const std::string *intern(const std::string &s)
-    {
-        if (s.empty())
-        {
-            return nullptr;
-        }
-        static std::mutex pool_mutex;
-        // Note that elements of an unordered_set have stable addresses
-        static std::unordered_set<std::string> pool;
-        const std::lock_guard<std::mutex> lock(pool_mutex);
-        return &(*pool.insert(s).first);
-    }
-
-private:
-    const std::string *str{nullptr};
-    [[nodiscard]] const std::string *get_ptr() const
-    {
-        return (str != nullptr) ? str : &empty_string();
-    }
-    static const std::string &empty_string()
-    {
-        static const std::string empty;
-        return empty;
-    }
-};
-
-inline std::string operator+(const std::string &lhs, const InternedString &rhs)
-{
-    return lhs + rhs.get();
-}
-inline std::string operator+(const InternedString &lhs, const std::string &rhs)
-{
-    return lhs.get() + rhs;
-}
-inline std::string operator+(const char *lhs, const InternedString &rhs)
-{
-    return lhs + rhs.get();
-}
-inline std::ostream &operator<<(std::ostream &os, const InternedString &s)
-{
-    return os << s.get();
-}
-
 class EdgeAttributes
 {
 public:
@@ -208,6 +86,7 @@ public:
             {
                 continue;
             }
+
             if (e.maps == map_bit)
             {
                 // Owned only by this map; overwrite in place
@@ -217,6 +96,7 @@ public:
                 try_merge(i);
                 return;
             }
+
             // Shared by both maps; split if the value differs
             if (equal(e, fresh))
             {
@@ -226,10 +106,25 @@ public:
             e.maps &= static_cast<uint8_t>(~map_bit);
             break;
         }
+
+        // Check to see if the entry exists in another map, if so, share it
+        for (Entry &e : entries)
+        {
+            if (((e.maps & map_bit) == 0U) && equal(e, fresh))
+            {
+                e.maps |= map_bit;
+                destroy(fresh);
+                return;
+            }
+        }
         fresh.maps = map_bit;
+        if (entries.capacity() == entries.size())
+        {
+            // Only grow by one (avoid default doubling of reserved memory)
+            entries.reserve(entries.size() + 1UL);
+        }
+
         entries.push_back(fresh);
-        try_merge(entries.size() - 1UL);
-        entries.shrink_to_fit();
     }
 
     void set_synapse(const std::string &key, const ModelAttribute &attr)

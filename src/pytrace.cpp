@@ -33,7 +33,7 @@ pybind11::dict message_to_dict(const sanafe::Message &m)
     message_dict["spikes"] = m.spikes;
     message_dict["hops"] = m.hops;
     message_dict["src_neuron_offset"] = m.src_neuron_offset;
-    message_dict["src_neuron_group_id"] = m.src_neuron_group_id;
+    message_dict["src_neuron_group_id"] = m.src_neuron_group_id.get();
     message_dict["src_x"] = m.src_x;
     message_dict["dest_x"] = m.dest_x;
     message_dict["src_y"] = m.src_y;
