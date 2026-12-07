@@ -11,6 +11,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -246,7 +247,7 @@ void sanafe::SpikingChip::track_forced_updates()
     for (Core &core : cores())
     {
         core.forced_synapse_updates.clear();
-        for (MappedConnection *con : core.connections_in)
+        for (MappedConnection *const con : core.connections_in)
         {
             if (con->synapse_hw->update_every_timestep)
             {
@@ -926,7 +927,7 @@ void sanafe::SpikingChip::process_neurons(Timestep &ts)
             placeholder.generation_delay = core.next_message_generation_delay;
             // Create a dummy placeholder message
             auto &message_queue = ts.messages;
-            message_queue.at(core.id).push_back(std::move(placeholder));
+            message_queue.at(core.id).push_back(placeholder);
         }
     });
 }
@@ -1157,7 +1158,7 @@ sanafe::PipelineResult sanafe::SpikingChip::pipeline_process_axon_out(
         n.core->next_message_generation_delay = 0.0;
 
         auto &message_queue = ts.messages;
-        message_queue.at(n.core->id).push_back(std::move(m));
+        message_queue.at(n.core->id).push_back(m);
         ++axon_out_hw.packets_out;
 
         axon_result.energy.value() += axon_out_hw.energy_access;

@@ -7,6 +7,7 @@
 
 #include "attribute.hpp"
 #include "core.hpp"
+#include "edge.hpp"
 #include "mapped.hpp"
 #include "network.hpp"
 #include "pipeline.hpp"

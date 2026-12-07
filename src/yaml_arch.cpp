@@ -3,6 +3,7 @@
 #include <ios>
 #include <iosfwd>
 #include <iterator>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -656,14 +657,9 @@ std::map<size_t, sanafe::CoreConfiguration> &sanafe::parsed_core_templates()
 sanafe::Architecture sanafe::description_parse_arch_section_yaml(
         const ryml::Parser &parser, const ryml::ConstNodeRef arch_node)
 {
+    // Clear at the beginning just in case there's any stale cached templates
+    //  E.g., from a previously failed run in a persistent Python env
     parsed_core_templates().clear();
-    struct ClearTemplates
-    {
-        ~ClearTemplates()
-        {
-            parsed_core_templates().clear();
-        }
-    } clear_on_exit;
     if (arch_node.invalid())
     {
         throw YamlDescriptionParsingError(
@@ -703,6 +699,7 @@ sanafe::Architecture sanafe::description_parse_arch_section_yaml(
                 "No tile section defined", parser, arch_node);
     }
 
+    parsed_core_templates().clear();
     return new_arch;
 }
 

@@ -4,6 +4,7 @@
 //  No. DE-NA0003525 with the U.S. Department of Energy.
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <set>
@@ -12,6 +13,7 @@
 #include <utility>
 
 #include "arch.hpp"
+#include "attribute.hpp"
 #include "mapped.hpp"
 #include "pipeline.hpp"
 #include "print.hpp"
@@ -191,7 +193,8 @@ std::string sanafe::PipelineUnit::get_attribute_help(
         const std::string &attribute_name) const
 {
     std::string help;
-    if (supported_attributes->find(attribute_name) == supported_attributes->end())
+    if (supported_attributes->find(attribute_name) ==
+            supported_attributes->end())
     {
         help = "Attribute (" + attribute_name + ") is not supported.\n";
     }

@@ -74,7 +74,7 @@ sanafe::NeuronGroup::NeuronGroup(const std::string group_name,
 
 sanafe::Neuron::Neuron(const size_t neuron_offset, SpikingNetwork &net,
         std::string parent_group_name, const NeuronConfiguration &config)
-        : parent_group_name(std::move(parent_group_name))
+        : parent_group_name(parent_group_name)
         , parent_net(&net)
         , offset(neuron_offset)
 {

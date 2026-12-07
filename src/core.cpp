@@ -6,14 +6,12 @@
 #include <cstddef>
 #include <filesystem>
 #include <functional> // For std::reference_wrapper
-#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
 
 #include "arch.hpp"
-#include "attribute.hpp"
 #include "core.hpp"
 #include "mapped.hpp"
 #include "models.hpp"
@@ -112,8 +110,8 @@ std::string sanafe::Core::print_hw_not_found(const std::string &hw_name,
 namespace
 {
 // Whether a unit implements every pipeline stage the lookup asks for
-bool implements_requested(const sanafe::PipelineUnit &hw,
-        const bool is_synapse, const bool is_dendrite, const bool is_soma)
+bool implements_requested(const sanafe::PipelineUnit &hw, const bool is_synapse,
+        const bool is_dendrite, const bool is_soma)
 {
     if (is_synapse && !hw.implements_synapse)
     {
