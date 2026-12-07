@@ -109,6 +109,7 @@ class AccumulatorModel : public DendriteUnit
 public:
     AccumulatorModel()
             : accumulated_charges(loihi_max_compartments, std::nullopt)
+            , next_charges(loihi_max_compartments, 0.0)
             , timesteps_simulated(loihi_max_compartments, 0UL)
 
     {
@@ -125,6 +126,7 @@ public:
     {
         accumulated_charges.assign(accumulated_charges.size(), std::nullopt);
         timesteps_simulated.assign(timesteps_simulated.size(), 0L);
+        next_charges.assign(next_charges.size(), 0.0);
     }
     void set_attribute_hw(const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
     void set_attribute_neuron(size_t /*neuron_address*/, const std::string &/*attribute_name*/, const ModelAttribute &/*param*/) override {};
@@ -148,6 +150,7 @@ public:
 
 private:
     std::vector<std::optional<double>> accumulated_charges;
+    std::vector<double> next_charges; // Only used when holding the buffer
     std::vector<long int> timesteps_simulated;
 };
 
@@ -250,6 +253,9 @@ private:
     // Modeling a 1D dendrite with taps
     std::vector<double> tap_voltages{std::vector<double>(1, 0.0)};
     std::vector<double> next_voltages{std::vector<double>(1, 0.0)};
+    // (tap, current) inputs waiting for the next time-step, only used when
+    //  holding the buffer
+    std::vector<std::pair<size_t, double>> buffered_inputs;
     std::vector<double> space_constants{std::vector<double>(0)};
     std::vector<double> time_constants{std::vector<double>(1, 0.0)};
     std::vector<int> synapse_to_tap;

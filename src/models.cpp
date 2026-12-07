@@ -208,15 +208,24 @@ sanafe::PipelineResult sanafe::AccumulatorModel::update(size_t neuron_address,
 
     if (timesteps_simulated.at(neuron_address) < simulation_time)
     {
-        accumulated_charges.at(neuron_address) = 0.0;
+        accumulated_charges.at(neuron_address) =
+                next_charges.at(neuron_address);
+        next_charges.at(neuron_address) = 0.0;
         timesteps_simulated.at(neuron_address) = simulation_time;
     }
     if (current.has_value())
     {
         // Integrate input charges
-        accumulated_charges.at(neuron_address) =
-                accumulated_charges.at(neuron_address).value_or(0.0) +
-                current.value();
+        if (implements_pipeline_buffer)
+        {
+            next_charges.at(neuron_address) += current.value();
+        }
+        else
+        {
+            accumulated_charges.at(neuron_address) =
+                    accumulated_charges.at(neuron_address).value_or(0.0) +
+                    current.value();
+        }
     }
 
     output.current = accumulated_charges.at(neuron_address);
@@ -252,7 +261,12 @@ sanafe::PipelineResult sanafe::AccumulatorWithDelayModel::update(
         // Integrate input charges
         const size_t syn = synapse_address.value_or(0UL);
         const size_t delay = (syn < delays.size()) ? delays[syn] : 1UL;
-        if (delay <= 1UL)
+        // Account for the single time-step delay introduced by the time-step
+        //  buffer. Note that if the unit implements this buffer internally,
+        //  we must account for it here.
+        const size_t dendrite_delay = implements_pipeline_buffer ? delay :
+                                                                   delay - 1UL;
+        if (dendrite_delay == 0UL)
         {
             // No additional delay, write it immediately to the accumulated
             //  charge for this step (basically the same as the simpler
@@ -263,7 +277,7 @@ sanafe::PipelineResult sanafe::AccumulatorWithDelayModel::update(
         }
         else
         {
-            const size_t delay_slot = delay - 2UL;
+            const size_t delay_slot = dendrite_delay - 1UL;
             // Add additional delay, store it into a shift register
             next_accumulated_charges[delay_slot][neuron_address] =
                     next_accumulated_charges[delay_slot][neuron_address]
@@ -378,7 +392,14 @@ void sanafe::MultiTapModel1D::input_current(
         throw std::logic_error(error);
     }
 
-    tap_voltages[tap] += current;
+    if (implements_pipeline_buffer)
+    {
+        buffered_inputs.emplace_back(tap, current);
+    }
+    else
+    {
+        tap_voltages[tap] += current;
+    }
     TRACE2(MODELS, "Adding current:%lf to tap %zu\n", current, tap);
 }
 
@@ -391,6 +412,11 @@ sanafe::PipelineResult sanafe::MultiTapModel1D::update(
         TRACE1(MODELS, "***\n");
         ++timesteps_simulated;
         calculate_next_state();
+        for (const auto &[tap, buffered_current] : buffered_inputs)
+        {
+            tap_voltages[tap] += buffered_current;
+        }
+        buffered_inputs.clear();
     }
 
     if (current.has_value())
@@ -507,6 +533,7 @@ void sanafe::MultiTapModel1D::reset()
     tap_voltages.assign(tap_voltages.size(), 0.0);
     next_voltages.assign(next_voltages.size(), 0.0);
     timesteps_simulated = 0L;
+    buffered_inputs.clear();
 }
 
 // **** Soma hardware unit models ****

@@ -187,6 +187,11 @@ public:
     bool implements_dendrite;
     bool implements_soma;
 
+    // Set by the framework when this unit holds the time-step buffer (i.e.,
+    //  'buffer_inside_unit'). The unit must then keep its inputs until the
+    //  next time-step.
+    bool implements_pipeline_buffer{false};
+
     // Performance monitoring flags
     bool log_energy{false};
     bool log_latency{false};

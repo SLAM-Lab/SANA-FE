@@ -322,6 +322,13 @@ sanafe::PipelineUnit &sanafe::Core::create_pipeline_unit(
 
     last_hw_lookup = HwLookupCache{}; // Units changed; invalidate
     auto &new_unit = pipeline_hw.back();
+    const BufferPosition buffer_pos = pipeline_config.buffer_position;
+    new_unit->implements_pipeline_buffer =
+            (config.implements_synapse &&
+                    buffer_pos == buffer_inside_synapse_unit) ||
+            (config.implements_dendrite &&
+                    buffer_pos == buffer_inside_dendrite_unit) ||
+            (config.implements_soma && buffer_pos == buffer_inside_soma_unit);
     // Forward relevant h/w attributes onto the new pipeline unit, e.g., whether
     //  to log energy/latency or force updates every time-step
     new_unit->set_attributes_hw(config.name, config.model_info);
