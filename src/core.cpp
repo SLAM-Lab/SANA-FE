@@ -242,18 +242,7 @@ void sanafe::Core::map_connection(const Connection &con,
     //  over every connection every time-step
     post_neuron.check_for_synapse_updates_every_timestep |=
             mapped_con.synapse_hw->update_every_timestep;
-    mapped_con.set_attributes(con.synapse_attributes);
-    std::map<std::string, ModelAttribute> dendrite_only_attributes;
-    for (const auto &[key, attribute] : con.dendrite_attributes)
-    {
-        // Only set attributes once, find the dendrite specific attributes that
-        //  weren't already forwarded
-        if (!attribute.forward_to_synapse)
-        {
-            dendrite_only_attributes[key] = attribute;
-        }
-    }
-    mapped_con.set_attributes(dendrite_only_attributes);
+    mapped_con.set_attributes(con.attributes);
     TRACE2(CHIP, "Mapped connection to hw: %s\n",
             mapped_con.synapse_hw->name.c_str());
 }

@@ -1067,7 +1067,11 @@ sanafe::PipelineResult sanafe::InputModel::update(
         ++curr_spike;
     }
 
-    if (poisson_probability > uniform_distribution(gen))
+    if (!gen)
+    {
+        gen = std::make_unique<std::mt19937>(seed);
+    }
+    if (poisson_probability > uniform_distribution(*gen))
     {
         send_spike = true;
         TRACE2(MODELS, "n:%zu randomly generating spike (Poisson).\n",

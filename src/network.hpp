@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "arch.hpp"
+#include "edge.hpp"
 #include "fwd.hpp"
 
 namespace sanafe
@@ -39,7 +40,7 @@ struct NeuronConfiguration
 
 struct NeuronAddress
 {
-    std::string group_name;
+    InternedString group_name;
     std::optional<size_t> neuron_offset{std::nullopt};
     [[nodiscard]] std::string info() const;
 };
@@ -183,9 +184,10 @@ private:
 
 struct Connection
 {
-    std::map<std::string, ModelAttribute> synapse_attributes;
-    std::map<std::string, ModelAttribute> dendrite_attributes;
-    std::string synapse_hw_name;
+    // Synapse and dendrite attribute "maps" stored compactly; use
+    //  attributes.synapse_map() / dendrite_map() to get std::map copies
+    EdgeAttributes attributes;
+    InternedString synapse_hw_name;
     NeuronAddress pre_neuron{};
     NeuronAddress post_neuron{};
     size_t id;

@@ -33,8 +33,9 @@ sanafe::ModelAttribute make_attr_double(double val)
 // Helper: pull a double weight out of a connection's synapse_attributes.
 double weight_of(const sanafe::Connection &con)
 {
-    const auto it = con.synapse_attributes.find("weight");
-    EXPECT_NE(it, con.synapse_attributes.end())
+    const auto syn = con.attributes.synapse_map();
+    const auto it = syn.find("weight");
+    EXPECT_NE(it, syn.end())
             << "connection missing 'weight' attribute";
     return std::get<double>(it->second.value);
 }

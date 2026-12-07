@@ -2160,8 +2160,6 @@ sanafe::SpikingChip::get_traces() const
     {
         for (const MappedNeuron &neuron : group_neurons)
         {
-            const NeuronAddress address{
-                    neuron.parent_group_name, neuron.offset};
             auto neuron_traces = neuron.dendrite_hw->get_neuron_traces(
                     neuron.mapped_dendrite_hw_address);
             neuron_traces.merge(neuron.soma_hw->get_neuron_traces(

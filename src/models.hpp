@@ -422,7 +422,7 @@ private:
 class InputModel : public SomaUnit
 {
 public:
-    InputModel() : gen(++instance_counter)
+    InputModel() : seed(++instance_counter)
     {
         register_attributes(input_attributes);
         max_neurons = 1UL; // Spike train and counters are per unit
@@ -456,7 +456,10 @@ private:
     // To truly randomize, use:
     //std::random_device rd;
     //std::mt19937 gen{rd()};
-    std::mt19937 gen;
+    // mt19937 is ~5 KB; most input units never draw a random number, so the
+    //  generator is created lazily with the same per-instance seed as before
+    std::unique_ptr<std::mt19937> gen;
+    unsigned int seed;
     double poisson_probability{0.0};
     double rate{0.0};
     bool send_spike{false};

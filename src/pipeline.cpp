@@ -143,8 +143,8 @@ void sanafe::PipelineUnit::check_outputs(
 
 bool sanafe::PipelineUnit::check_attribute(const std::string &attribute_name)
 {
-    const bool supported = (supported_attributes.find(attribute_name) !=
-            supported_attributes.end());
+    const bool supported = (supported_attributes->find(attribute_name) !=
+            supported_attributes->end());
     if (!supported && (attribute_warnings < max_attribute_warnings))
     {
         INFO("Warning: Attribute (%s) not supported by model: %s, may be "
@@ -187,13 +187,13 @@ std::string sanafe::PipelineUnit::get_attribute_help(
         const std::string &attribute_name) const
 {
     std::string help;
-    if (supported_attributes.find(attribute_name) == supported_attributes.end())
+    if (supported_attributes->find(attribute_name) == supported_attributes->end())
     {
         help = "Attribute (" + attribute_name + ") is not supported.\n";
     }
     else
     {
-        help = supported_attributes.at(attribute_name);
+        help = supported_attributes->at(attribute_name);
     }
 
     return help;
@@ -224,6 +224,9 @@ void sanafe::PipelineUnit::set_attributes_hw(
         check_attribute(key);
         set_attribute_hw(key, attribute);
     }
+    // The attributes have been applied to the model; the arch description
+    //  keeps the canonical copy, so release this per-unit duplicate
+    std::map<std::string, ModelAttribute>().swap(model_attributes);
 }
 
 void sanafe::PipelineUnit::synapse_set_default_attributes()

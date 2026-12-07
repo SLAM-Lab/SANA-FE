@@ -621,11 +621,11 @@ void sanafe::netlist_read_edge(const std::vector<std::string_view> &fields,
     {
         if (attribute.forward_to_synapse)
         {
-            con.synapse_attributes[key] = attribute;
+            con.attributes.set_synapse(key, attribute);
         }
         if (attribute.forward_to_dendrite)
         {
-            con.dendrite_attributes[key] = attribute;
+            con.attributes.set_dendrite(key, attribute);
         }
     }
 }
@@ -825,8 +825,9 @@ std::string sanafe::netlist_connection_to_netlist(const Connection &con,
             post_neuron_offset_str;
 
     // Shared attributes are in both maps; also write dendrite-only ones
-    std::map<std::string, ModelAttribute> attributes = con.synapse_attributes;
-    for (const auto &[key, attribute] : con.dendrite_attributes)
+    std::map<std::string, ModelAttribute> attributes =
+            con.attributes.synapse_map();
+    for (const auto &[key, attribute] : con.attributes.dendrite_map())
     {
         attributes.insert({key, attribute});
     }

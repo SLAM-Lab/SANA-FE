@@ -913,7 +913,7 @@ void sanafe::description_parse_edge_attributes(Connection &edge,
         {
             attribute.forward_to_dendrite = false;
             attribute.forward_to_soma = false;
-            edge.synapse_attributes[key] = attribute;
+            edge.attributes.set_synapse(key, attribute);
         }
     }
     if (!attributes_node.find_child("dendrite").invalid())
@@ -924,7 +924,7 @@ void sanafe::description_parse_edge_attributes(Connection &edge,
         {
             attribute.forward_to_synapse = false;
             attribute.forward_to_soma = false;
-            edge.dendrite_attributes[key] = attribute;
+            edge.attributes.set_dendrite(key, attribute);
         }
     }
 
@@ -935,8 +935,8 @@ void sanafe::description_parse_edge_attributes(Connection &edge,
         if ((key != "synapse") && (key != "dendrite") && (key != "soma"))
         {
             TRACE2(DESCRIPTION, "Adding con attribute:%s\n", key.c_str());
-            edge.synapse_attributes[key] = attribute;
-            edge.dendrite_attributes[key] = attribute;
+            edge.attributes.set_synapse(key, attribute);
+            edge.attributes.set_dendrite(key, attribute);
         }
     }
 }
@@ -1271,9 +1271,9 @@ ryml::NodeRef sanafe::yaml_serialize_network(ryml::NodeRef root,
                 // For now assume there are no default connection attributes
                 const std::map<std::string, ModelAttribute> default_attributes{};
                 yaml_serialize_model_attributes(default_attributes, edge_node,
-                        connection.synapse_attributes);
+                        connection.attributes.synapse_map());
                 yaml_serialize_model_attributes(default_attributes, edge_node,
-                        connection.dendrite_attributes);
+                        connection.attributes.dendrite_map());
             }
         }
     }

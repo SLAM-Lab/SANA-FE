@@ -13,6 +13,8 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <memory>
+#include <mutex>
 #include <unordered_map>
 
 #include "attribute.hpp"
@@ -224,7 +226,14 @@ public:
     };
 
 protected:
-    std::unordered_map<std::string, std::string> supported_attributes{framework_attributes};
+    // Attribute descriptions are identical for every instance of a model, so
+    //  they are interned and shared (previously each of the ~1000 units per
+    //  core held a private copy of ~25 string pairs, ~1 GB for loihi.yaml)
+    using AttributeDescriptions = std::unordered_map<std::string, std::string>;
+    std::shared_ptr<const AttributeDescriptions> supported_attributes{
+            framework_attribute_descriptions()};
+    static std::shared_ptr<const AttributeDescriptions>
+    framework_attribute_descriptions();
 
     InputInterfaceFunc process_input_fn;
     OutputInterfaceFunc process_output_fn;
@@ -424,12 +433,20 @@ inline sanafe::PipelineUnit::PipelineUnit(const HardwareBitfield hw_implemented)
     //  already been handled above
 }
 
+inline std::shared_ptr<const sanafe::PipelineUnit::AttributeDescriptions>
+sanafe::PipelineUnit::framework_attribute_descriptions()
+{
+    static const auto shared =
+            std::make_shared<const AttributeDescriptions>(framework_attributes);
+    return shared;
+}
+
 inline std::vector<std::string> sanafe::PipelineUnit::get_attributes() const
 {
     std::vector<std::string> keys;
-    keys.reserve(supported_attributes.size());
+    keys.reserve(supported_attributes->size());
 
-    for (const auto &[attribute_name, description] : supported_attributes)
+    for (const auto &[attribute_name, description] : *supported_attributes)
     {
         keys.push_back(attribute_name);
     }
@@ -439,22 +456,41 @@ inline std::vector<std::string> sanafe::PipelineUnit::get_attributes() const
 inline void sanafe::PipelineUnit::register_attributes(
         const std::unordered_map<std::string, std::string> &attributes_with_descriptions)
 {
-    for (const auto &[attr, description] : attributes_with_descriptions)
+    // Models register static description tables, so (current table, added
+    //  table) pairs are stable and the merged result can be cached and shared
+    static std::mutex cache_mutex;
+    // Key holds the current table by shared_ptr, keeping it alive so its
+    //  address can never be reused by a different table
+    static std::map<std::pair<std::shared_ptr<const AttributeDescriptions>,
+                            const void *>,
+            std::shared_ptr<const AttributeDescriptions>> cache;
+    const std::lock_guard<std::mutex> lock(cache_mutex);
+    const auto key = std::make_pair(supported_attributes,
+            static_cast<const void *>(&attributes_with_descriptions));
+    auto it = cache.find(key);
+    if (it == cache.end())
     {
-        supported_attributes[attr] = description;
+        auto merged = std::make_shared<AttributeDescriptions>(
+                *supported_attributes);
+        for (const auto &[attr, description] : attributes_with_descriptions)
+        {
+            (*merged)[attr] = description;
+        }
+        it = cache.emplace(key, std::move(merged)).first;
     }
+    supported_attributes = it->second;
 }
 
 inline void sanafe::PipelineUnit::register_attributes(
         const std::set<std::string> &attribute_names)
 {
+    // Ad-hoc attribute sets (e.g., plug-ins) get a private copy
+    auto merged = std::make_shared<AttributeDescriptions>(*supported_attributes);
     for (const auto &attr : attribute_names)
     {
-        // Add supported attribute without any helpful description. If possible,
-        //  users should always add a helpful description that lets API users
-        //  introspect the model features
-        supported_attributes[attr] = "";
+        (*merged)[attr] = "";
     }
+    supported_attributes = std::move(merged);
 }
 
 inline void sanafe::PipelineUnit::process_synapse_output(

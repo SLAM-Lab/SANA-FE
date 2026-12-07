@@ -27,24 +27,47 @@ void sanafe::MappedConnection::set_attributes(
 {
     for (const auto &[key, value] : model_attributes)
     {
-        bool attribute_supported = false;
-        if (value.forward_to_synapse)
-        {
-            attribute_supported |= synapse_hw->check_attribute(key);
-            synapse_hw->set_attribute_edge(
-                    mapped_synapse_hw_address, key, value);
-        }
-        if (value.forward_to_dendrite)
-        {
-            MappedNeuron &n = *post_neuron;
-            attribute_supported |= n.dendrite_hw->check_attribute(key);
-            n.dendrite_hw->set_attribute_edge(
-                    mapped_synapse_hw_address, key, value);
-        }
-        if (!attribute_supported)
-        {
-            synapse_hw->warn_unsupported_attribute(key, "Connection");
-        }
+        set_attribute(key, value);
+    }
+}
+
+void sanafe::MappedConnection::set_attributes(
+        const EdgeAttributes &attributes) const
+{
+    // Same order as the map-based path: every synapse attribute, then the
+    //  dendrite attributes that were not already forwarded with them
+    attributes.for_each(EdgeAttributes::in_synapse,
+            [this](const std::string &key, const ModelAttribute &value) {
+                set_attribute(key, value);
+            });
+    attributes.for_each(EdgeAttributes::in_dendrite,
+            [this](const std::string &key, const ModelAttribute &value) {
+                if (!value.forward_to_synapse)
+                {
+                    set_attribute(key, value);
+                }
+            });
+}
+
+void sanafe::MappedConnection::set_attribute(
+        const std::string &key, const ModelAttribute &value) const
+{
+    bool attribute_supported = false;
+    if (value.forward_to_synapse)
+    {
+        attribute_supported |= synapse_hw->check_attribute(key);
+        synapse_hw->set_attribute_edge(mapped_synapse_hw_address, key, value);
+    }
+    if (value.forward_to_dendrite)
+    {
+        MappedNeuron &n = *post_neuron;
+        attribute_supported |= n.dendrite_hw->check_attribute(key);
+        n.dendrite_hw->set_attribute_edge(
+                mapped_synapse_hw_address, key, value);
+    }
+    if (!attribute_supported)
+    {
+        synapse_hw->warn_unsupported_attribute(key, "Connection");
     }
 }
 

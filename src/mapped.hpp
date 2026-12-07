@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "attribute.hpp"
+#include "edge.hpp"
 #include "fwd.hpp"
 
 namespace sanafe
@@ -53,6 +54,8 @@ public:
 
     explicit MappedConnection(MappedNeuron &pre_neuron, MappedNeuron &post_neuron);
     void set_attributes(const std::map<std::string, sanafe::ModelAttribute> &attributes) const;
+    void set_attributes(const EdgeAttributes &attributes) const;
+    void set_attribute(const std::string &key, const ModelAttribute &value) const;
 };
 
 class MappedNeuron

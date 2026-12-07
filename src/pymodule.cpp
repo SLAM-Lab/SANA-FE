@@ -1056,11 +1056,11 @@ size_t pyconnect_to_neuron(const PyNeuronRef &ref, const PyNeuronRef &dest_ref,
     {
         if (attribute.forward_to_synapse)
         {
-            con.synapse_attributes[key] = attribute;
+            con.attributes.set_synapse(key, attribute);
         }
         if (attribute.forward_to_dendrite)
         {
-            con.dendrite_attributes[key] = attribute;
+            con.attributes.set_dendrite(key, attribute);
         }
     }
 
@@ -1295,17 +1295,27 @@ PYBIND11_MODULE(sanafecpp, m)
     pybind11::class_<sanafe::Connection>(m, "Connection")
             .def_readonly("pre_neuron", &sanafe::Connection::pre_neuron)
             .def_readonly("post_neuron", &sanafe::Connection::post_neuron)
-            .def_readonly(
-                    "synapse_hw_name", &sanafe::Connection::synapse_hw_name)
+            .def_property_readonly("synapse_hw_name",
+                    [](const sanafe::Connection &self) -> std::string {
+                        return self.synapse_hw_name.get();
+                    })
             .def_property_readonly("synapse_attributes",
                     [](const sanafe::Connection &self) -> pybind11::object {
                         return pymodel_attributes_to_pydict(
-                                self.synapse_attributes);
+                                self.attributes.synapse_map());
+                    })
+            .def_property_readonly("dendrite_attributes",
+                    [](const sanafe::Connection &self) -> pybind11::object {
+                        return pymodel_attributes_to_pydict(
+                                self.attributes.dendrite_map());
                     })
             .def("__repr__", &sanafe::Connection::info);
 
     pybind11::class_<sanafe::NeuronAddress>(m, "NeuronAddress")
-            .def_readonly("group_name", &sanafe::NeuronAddress::group_name)
+            .def_property_readonly("group_name",
+                    [](const sanafe::NeuronAddress &self) -> std::string {
+                        return self.group_name.get();
+                    })
             .def_readonly(
                     "neuron_offset", &sanafe::NeuronAddress::neuron_offset)
             .def("__repr__", &sanafe::NeuronAddress::info)
@@ -1316,7 +1326,7 @@ PYBIND11_MODULE(sanafecpp, m)
                         // All members except 'in_noc', which is only used by the
                         //  detailed scheduler
                         return pybind11::make_tuple(
-                                n.group_name, n.neuron_offset);
+                                n.group_name.get(), n.neuron_offset);
                     },
                     [](const pybind11::tuple &t)
                             -> sanafe::NeuronAddress { // __setstate__

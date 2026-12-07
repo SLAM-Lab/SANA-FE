@@ -332,11 +332,11 @@ void sanafe::NeuronGroup::connect_neurons_sparse(NeuronGroup &dest_group,
             const ModelAttribute &attribute = value_list.at(edge_idx);
             if (attribute.forward_to_synapse)
             {
-                con.synapse_attributes[key] = attribute;
+                con.attributes.set_synapse(key, attribute);
             }
             if (attribute.forward_to_dendrite)
             {
-                con.dendrite_attributes[key] = attribute;
+                con.attributes.set_dendrite(key, attribute);
             }
         }
 
@@ -635,11 +635,11 @@ void sanafe::NeuronGroup::conv2d_create_and_configure_connection(Neuron &source,
         const ModelAttribute &attribute = attribute_list.at(filter_idx);
         if (attribute.forward_to_dendrite)
         {
-            con.dendrite_attributes[key] = attribute;
+            con.attributes.set_dendrite(key, attribute);
         }
         if (attribute.forward_to_synapse)
         {
-            con.synapse_attributes[key] = attribute;
+            con.attributes.set_synapse(key, attribute);
         }
     }
 
@@ -647,7 +647,7 @@ void sanafe::NeuronGroup::conv2d_create_and_configure_connection(Neuron &source,
     TRACE1(NET, "%s.%zu->%s.%zu (%zu synapse attributes)\n",
             source.parent_group_name.c_str(), source.offset,
             dest.parent_group_name.c_str(), dest.offset,
-            con.synapse_attributes.size());
+            con.attributes.count(EdgeAttributes::in_synapse));
 }
 
 void sanafe::NeuronGroup::connect_neurons_dense(NeuronGroup &dest_group,
@@ -685,11 +685,11 @@ void sanafe::NeuronGroup::connect_neurons_dense(NeuronGroup &dest_group,
                 const ModelAttribute &attribute = attribute_list.at(list_index);
                 if (attribute.forward_to_synapse)
                 {
-                    con.synapse_attributes[key] = attribute;
+                    con.attributes.set_synapse(key, attribute);
                 }
                 if (attribute.forward_to_dendrite)
                 {
-                    con.dendrite_attributes[key] = attribute;
+                    con.attributes.set_dendrite(key, attribute);
                 }
             }
         }

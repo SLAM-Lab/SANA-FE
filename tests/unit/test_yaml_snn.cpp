@@ -367,10 +367,10 @@ TEST(YamlSnnTest, SerializeNetworkToYaml)
     EXPECT_EQ(input1.edges_out[0].post_neuron.neuron_offset, 0);
     EXPECT_EQ(input1.edges_out[1].post_neuron.neuron_offset, 1);
 
-    EXPECT_DOUBLE_EQ(input0.edges_out[0].synapse_attributes.at("weight"), -1.0);
-    EXPECT_DOUBLE_EQ(input0.edges_out[1].synapse_attributes.at("weight"), 2.0);
-    EXPECT_DOUBLE_EQ(input1.edges_out[0].synapse_attributes.at("weight"), 1.0);
-    EXPECT_DOUBLE_EQ(input1.edges_out[1].synapse_attributes.at("weight"), 3.0);
+    EXPECT_DOUBLE_EQ(input0.edges_out[0].attributes.synapse_map().at("weight"), -1.0);
+    EXPECT_DOUBLE_EQ(input0.edges_out[1].attributes.synapse_map().at("weight"), 2.0);
+    EXPECT_DOUBLE_EQ(input1.edges_out[0].attributes.synapse_map().at("weight"), 1.0);
+    EXPECT_DOUBLE_EQ(input1.edges_out[1].attributes.synapse_map().at("weight"), 3.0);
 
     std::filesystem::remove(output_path); // Clean up the output file
 }
@@ -725,8 +725,8 @@ TEST(YamlSnnTest, ParseEdgeAttributes_UnitSpecific)
             sanafe::yaml_parse_network_section(parser, node);
 
     const auto &conn = net.groups.at("Input").neurons[0].edges_out[0];
-    EXPECT_DOUBLE_EQ(conn.synapse_attributes.at("weight"), 1.5);
-    EXPECT_EQ(static_cast<int>(conn.dendrite_attributes.at("delay")), 2);
+    EXPECT_DOUBLE_EQ(conn.attributes.synapse_map().at("weight"), 1.5);
+    EXPECT_EQ(static_cast<int>(conn.attributes.dendrite_map().at("delay")), 2);
 }
 
 TEST(YamlSnnTest, ParseMappingSection_InvalidNeuronGroup)
