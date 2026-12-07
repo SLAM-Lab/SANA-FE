@@ -18,6 +18,7 @@ puts "-------------------------------"
 build_status = system("ruby tests/ci/check_build.rb")
 windows_status = system("ruby tests/ci/check_windows.rb")
 format_status = system("ruby tests/ci/check_format.rb")
+pylint_status = system("ruby tests/ci/check_pylint.rb")
 tidy_status = system("ruby tests/ci/check_tidy.rb")
 cppcheck_status = system("ruby tests/ci/check_cppcheck.rb")
 dynamic_status = system("ruby tests/ci/check_dynamic.rb")

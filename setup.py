@@ -16,6 +16,7 @@ class CMakeExtension(Extension):
 
 class CMakeBuild(build_ext):
     def run(self):
+        """Check CMake is available, then build every extension."""
         try:
             subprocess.check_output(["cmake", "--version"])
         except OSError as exc:
@@ -28,6 +29,7 @@ class CMakeBuild(build_ext):
             self.build_extension(ext)
 
     def build_extension(self, ext):
+        """Configure and build one extension using CMake."""
         extdir = os.path.abspath(os.path.dirname(self.get_ext_fullpath(ext.name)))
         print("Current directory:", os.getcwd())
         print("Source directory:", ext.sourcedir)

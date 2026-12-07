@@ -13,12 +13,13 @@ basic spike and voltage probes.
 # TODO: support recordInGraph
 # TODO: read from arch object in the future
 from collections import defaultdict
+import math
 
 from fugu.backends import Backend
 import pandas as pd
-FUGU_DIR = fugu.__file__
 
 import sanafe
+
 
 def spike_times_to_spiketrain(spike_times):
     """Convert spike times to the spike train for SANA-FE.
@@ -241,7 +242,8 @@ class sanafe_Backend(Backend):
             if n1 in self.node_map and n2 in self.node_map:
                 if "weight" in props:
                     props["weight"] = int(props["weight"])
-                    #props["weight"] = int(props["weight"] * 65536)  # TODO: cleanup somehow, need to auto-quantize
+                    # TODO: cleanup somehow, need to auto-quantize
+                    #props["weight"] = int(props["weight"] * 65536)
                 src = self.node_map[n1]
                 dst = self.node_map[n2]
                 src.connect_to_neuron(dst, props)
