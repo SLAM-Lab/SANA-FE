@@ -14,6 +14,7 @@
 #include <cassert>
 #include <cstddef>
 #include <functional> // For std::reference_wrapper
+#include <limits>
 #include <list>
 #include <memory>
 #include <stdexcept>
@@ -536,7 +537,16 @@ void sanafe::schedule_handle_message(
     // Now, push the message into the right receiving queue. Calculate the
     //  network delay and when the message is received
     m.in_noc = true;
-    noc.messages_received[dest_core].push_back(m);
+    auto &received_q = noc.messages_received[dest_core];
+    // received_timestamp is monotonic, i.e., always increasing.
+    assert(received_q.empty() ||
+            (m.received_timestamp >= received_q.back().received_timestamp));
+    if (received_q.empty())
+    {
+        noc.next_retire_time =
+                std::min(noc.next_retire_time, m.received_timestamp);
+    }
+    received_q.push_back(m);
     noc_update_message_tracking(m, noc, true);
 }
 
@@ -563,24 +573,32 @@ double sanafe::schedule_push_next_message(
 void sanafe::noc_update_all_tracked_messages(
         const double t, NetworkOnChipState &noc)
 {
-    // Update the tracked state of the NoC at a given time, t
+    // Update the tracked state of the NoC at a given time, t, by removing every
+    //  message that has been processed and retired by then. Each core's queue
+    //  is sorted by received_timestamp, so the front of the queue is the next
+    //  message to retire
+    if (t < noc.next_retire_time)
+    {
+        return; // Nothing in flight has been received yet
+    }
+    double next_retire_time = std::numeric_limits<double>::infinity();
     for (auto &q : noc.messages_received)
     {
-        // Go through all messages in the NoC and check to see if that
-        //  message has been fully received by time t. If so, remove it
-        //  from the NoC.
-        // Use remove_if to identify messages that should be removed
-        q.remove_if([&](Message &m) -> bool {
-            if (m.in_noc && (t >= m.received_timestamp))
-            {
-                m.in_noc = false;
-                noc_update_message_tracking(m, noc, false);
-                TRACE1(SCHEDULER, "Removing message mid:%ld\n", m.mid);
-                return true; // Remove this message
-            }
-            return false; // Keep this message
-        });
+        while (!q.empty() && (t >= q.front().received_timestamp))
+        {
+            Message &m = q.front();
+            m.in_noc = false;
+            noc_update_message_tracking(m, noc, false);
+            TRACE1(SCHEDULER, "Removing message mid:%ld\n", m.mid);
+            q.pop_front();
+        }
+        if (!q.empty())
+        {
+            next_retire_time =
+                    std::min(next_retire_time, q.front().received_timestamp);
+        }
     }
+    noc.next_retire_time = next_retire_time;
 }
 
 void sanafe::noc_update_message_tracking(

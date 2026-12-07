@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional> // For std::reference_wrapper
+#include <limits>
 #include <list>
 #include <mutex>
 #include <queue>
@@ -224,7 +225,9 @@ struct Scheduler
 class NetworkOnChipState
 {
 public:
+    // Messages in-flight to each core, stored in send order
     std::vector<MessageFifo> messages_received;
+    double next_retire_time{std::numeric_limits<double>::infinity()};
     size_t noc_width_in_tiles;
     size_t noc_height_in_tiles;
     size_t core_count;
