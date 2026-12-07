@@ -38,7 +38,7 @@
 namespace sanafe
 {
 
-constexpr long int default_heartbeat_timesteps = 100L;
+constexpr long int default_heartbeat_timesteps = 1000L;
 
 enum TimingModel : uint8_t
 {
