@@ -158,14 +158,10 @@ class AccumulatorWithDelayModel : public DendriteUnit
 {
 public:
     AccumulatorWithDelayModel()
-            : accumulated_charges(loihi_max_compartments, std::nullopt)
+            : accumulated_charges(max_delay + 1UL
+            , std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt))
             , timesteps_simulated(loihi_max_compartments, 0UL)
     {
-        next_accumulated_charges.resize(max_delay + 1UL);
-        for (auto &accumulator : next_accumulated_charges)
-        {
-            accumulator = std::vector<std::optional<double>>(loihi_max_compartments, std::nullopt);
-        }
         register_attributes(accumulator_attributes);
     }
     AccumulatorWithDelayModel(const AccumulatorWithDelayModel &copy) = default;
@@ -177,11 +173,10 @@ public:
     PipelineResult update(size_t neuron_address, std::optional<double> current, std::optional<size_t> synapse_address, long int simulation_time) override;
     void reset() override
     {
-        accumulated_charges.assign(accumulated_charges.size(), std::nullopt);
         timesteps_simulated.assign(timesteps_simulated.size(), 0L);
-        for (auto &accumulator : next_accumulated_charges)
+        for (auto &delay_slot : accumulated_charges)
         {
-            accumulator.assign(accumulator.size(), std::nullopt);
+            delay_slot.assign(delay_slot.size(), std::nullopt);
         }
     }
     void clear() override
@@ -215,9 +210,10 @@ public:
 private:
     // Technically soma attributes, but due to common usage, suppress warnings
     //  for these in the dendrite H/W too
-    const size_t max_delay{5UL};
-    std::vector<std::optional<double>> accumulated_charges;
-    std::vector<std::vector<std::optional<double>>> next_accumulated_charges;
+    static constexpr size_t max_delay{6UL}; // Largest connection delay
+    // Ring buffer with size [time-step % size][neuron address]. It has one slot
+    //  for the current time-step and one for each of the next max_delay steps
+    std::vector<std::vector<std::optional<double>>> accumulated_charges;
     std::vector<long int> timesteps_simulated;
     std::vector<size_t> delays;
 };

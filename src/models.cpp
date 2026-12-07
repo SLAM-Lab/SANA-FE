@@ -239,23 +239,20 @@ sanafe::PipelineResult sanafe::AccumulatorWithDelayModel::update(
         std::optional<size_t> synapse_address, const long int simulation_time)
 {
     PipelineResult output;
+    const size_t delay_slots = accumulated_charges.size();
 
     while (timesteps_simulated[neuron_address] < simulation_time)
     {
-        // Process the next timestep
+        const auto simulated =
+                static_cast<size_t>(timesteps_simulated[neuron_address]);
+        // Clear this delay slot ready for the next accumulation
+        accumulated_charges[simulated % delay_slots][neuron_address] =
+                std::nullopt;
         ++(timesteps_simulated[neuron_address]);
-
-        // TODO: suppress bounds checking here for speed
-        accumulated_charges[neuron_address] =
-                next_accumulated_charges[0UL][neuron_address];
-        for (size_t i = 0; i < next_accumulated_charges.size() - 1UL; i++)
-        {
-            next_accumulated_charges[i][neuron_address] =
-                    next_accumulated_charges[i + 1][neuron_address];
-        }
-        next_accumulated_charges[next_accumulated_charges.size() - 1UL]
-                                [neuron_address] = std::nullopt;
     }
+    const auto curr_step =
+            static_cast<size_t>(timesteps_simulated[neuron_address]);
+
     if (current.has_value())
     {
         // Integrate input charges
@@ -264,29 +261,17 @@ sanafe::PipelineResult sanafe::AccumulatorWithDelayModel::update(
         // Account for the single time-step delay introduced by the time-step
         //  buffer. Note that if the unit implements this buffer internally,
         //  we must account for it here.
-        const size_t dendrite_delay = implements_pipeline_buffer ? delay :
-                                                                   delay - 1UL;
-        if (dendrite_delay == 0UL)
-        {
-            // No additional delay, write it immediately to the accumulated
-            //  charge for this step (basically the same as the simpler
-            //  Accumulator model)
-            accumulated_charges[neuron_address] =
-                    accumulated_charges[neuron_address].value_or(0.0) +
-                    current.value();
-        }
-        else
-        {
-            const size_t delay_slot = dendrite_delay - 1UL;
-            // Add additional delay, store it into a shift register
-            next_accumulated_charges[delay_slot][neuron_address] =
-                    next_accumulated_charges[delay_slot][neuron_address]
-                            .value_or(0.0) +
-                    current.value();
-        }
+        const size_t dendrite_delay =
+                implements_pipeline_buffer ? delay : (delay - 1UL);
+        // The accumulator is a ring buffer which is indexed by the timestep
+        std::optional<double> &charge =
+                accumulated_charges[(curr_step + dendrite_delay) % max_delay]
+                                   [neuron_address];
+        charge = charge.value_or(0.0) + current.value();
     }
 
-    output.current = accumulated_charges[neuron_address];
+    output.current =
+            accumulated_charges[curr_step % delay_slots][neuron_address];
     return output;
 }
 // NOLINTEND(cppcoreguidelines-pro-bounds-avoid-unchecked-container-access)
@@ -308,7 +293,7 @@ void sanafe::AccumulatorWithDelayModel::set_attribute_edge(
         {
             throw std::runtime_error("Error: delay < 1\n");
         }
-        if ((static_cast<size_t>(delay) - 1UL) > max_delay)
+        if (static_cast<size_t>(delay) > max_delay)
         {
             throw std::runtime_error("Error: delay > max delay\n");
         }
