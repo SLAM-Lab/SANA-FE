@@ -72,7 +72,11 @@ size_t sanafe::PipelineUnit::add_connection(MappedConnection &con)
 
     // Allow the implemented h/w unit to add its own tracking for each
     //  connection if needed
-    con.mapped_synapse_hw_address = static_cast<size_t>(connection_count);
+    if (connection_count > static_cast<long int>(UINT32_MAX))
+    {
+        throw std::overflow_error("Too many connections mapped to one unit");
+    }
+    con.mapped_synapse_hw_address = static_cast<uint32_t>(connection_count);
     track_connection(con.mapped_synapse_hw_address, con);
 
     is_used = true;

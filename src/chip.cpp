@@ -1072,7 +1072,7 @@ void sanafe::SpikingChip::axon_lookups(Core &core)
         }
         const AxonInModel &axon =
                 core.axons_in.at(required_id(result.axon_id, "axon id"));
-        for (const size_t synapse_address : axon.synapse_addresses)
+        for (const uint32_t synapse_address : axon.synapse_addresses)
         {
             PipelineResult synapse_result = result;
             synapse_result.synapse_id = synapse_address;
@@ -1674,7 +1674,12 @@ void sanafe::SpikingChip::sim_add_connection_to_axon(
     // Track inbound connections for the receiving (post-synaptic) core.
     //  Give the connection an address relative to its position in this buffer.
     post_core.connections_in.push_back(&con);
-    con.connection_offset = post_core.connections_in.size() - 1;
+    if (post_core.connections_in.size() > UINT32_MAX)
+    {
+        throw std::overflow_error("Too many connections mapped to one core");
+    }
+    con.connection_offset =
+            static_cast<uint32_t>(post_core.connections_in.size() - 1);
 
     // Add to the most recently created axon (for this post-synaptic core)
     AxonInModel &last_added_target_axon = post_core.axons_in.back();

@@ -25,7 +25,7 @@ namespace sanafe
 struct AxonInModel
 {
     // List of all neuron connections to send spikes to
-    std::vector<size_t> synapse_addresses;
+    std::vector<uint32_t> synapse_addresses;
     Message *message{nullptr};
     int spikes_received{0};
     int active_synapses{0};

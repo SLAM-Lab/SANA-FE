@@ -48,9 +48,10 @@ public:
     MappedNeuron *const pre_neuron;
     MappedNeuron *const post_neuron;
     PipelineUnit *synapse_hw{nullptr};
-    size_t connection_offset{0UL};
-    size_t mapped_dendrite_hw_address{0UL};
-    size_t mapped_synapse_hw_address{0UL};
+    // Since this structure is stored so many times, we should save on memory
+    //  here. 32-bits is sufficient to index into one core's connections (<2^32)
+    uint32_t connection_offset{0U};
+    uint32_t mapped_synapse_hw_address{0U};
 
     explicit MappedConnection(MappedNeuron &pre_neuron, MappedNeuron &post_neuron);
     void set_attributes(const std::map<std::string, sanafe::ModelAttribute> &attributes) const;
