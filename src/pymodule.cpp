@@ -429,9 +429,15 @@ std::unique_ptr<sanafe::TileConfiguration> pyconstruct_tile(std::string name,
 std::unique_ptr<sanafe::CoreConfiguration> pyconstruct_core(std::string name,
         size_t parent_tile_id, size_t offset_within_tile, size_t core_id,
         const std::string &buffer_position, bool buffer_inside_unit,
-        size_t max_neurons_supported, bool log_energy)
+        size_t max_neurons_supported, bool log_energy,
+        const std::vector<std::string> &pipeline_barriers)
 {
     sanafe::CorePipelineConfiguration pipeline_config{};
+    for (const std::string &barrier : pipeline_barriers)
+    {
+        pipeline_config.barriers.insert(
+                sanafe::pipeline_parse_barrier_str(barrier));
+    }
 
     pipeline_config.buffer_position =
             sanafe::pipeline_parse_buffer_position_str(
@@ -1373,7 +1379,9 @@ PYBIND11_MODULE(sanafecpp, m)
                     pybind11::arg("buffer_inside_unit") = false,
                     pybind11::arg("max_neurons_supported") =
                             sanafe::default_max_neurons,
-                    pybind11::arg("log_energy") = false)
+                    pybind11::arg("log_energy") = false,
+                    pybind11::arg("pipeline_barriers") =
+                            std::vector<std::string>{})
             .def("__repr__", &pycore_config_repr)
             .def_readonly("name", &sanafe::CoreConfiguration::name)
             .def_readonly("axon_in", &sanafe::CoreConfiguration::axon_in)

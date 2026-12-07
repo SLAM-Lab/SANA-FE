@@ -362,3 +362,28 @@ sanafe::BufferPosition sanafe::pipeline_parse_buffer_position_str(
 
     return buffer_pos;
 }
+
+sanafe::PipelineBarrier sanafe::pipeline_parse_barrier_str(
+        const std::string &barrier_str)
+{
+    // Every barrier can be named after the stage on either side of it
+    if ((barrier_str == "before_synapse") || (barrier_str == "after_axon_in"))
+    {
+        return barrier_before_synapse_unit;
+    }
+    if ((barrier_str == "before_dendrite") || (barrier_str == "after_synapse"))
+    {
+        return barrier_before_dendrite_unit;
+    }
+    if ((barrier_str == "before_soma") || (barrier_str == "after_dendrite"))
+    {
+        return barrier_before_soma_unit;
+    }
+    if ((barrier_str == "before_axon_out") || (barrier_str == "after_soma"))
+    {
+        return barrier_before_axon_out_unit;
+    }
+    INFO("Error: Pipeline barrier %s not supported\n", barrier_str.c_str());
+    throw std::invalid_argument(
+            "Error: Pipeline barrier not supported: " + barrier_str);
+}

@@ -898,10 +898,12 @@ void sanafe::SpikingChip::process_neurons(Timestep &ts)
         // Per-neuron updates
         const size_t first_neuron_processing_stage =
                 std::max(get_buffer_stage(core), dendrite_stage);
+        std::vector<double> neuron_latencies(core.neuron_buffer.size(), 0.0);
         for (size_t stage = first_neuron_processing_stage; stage <= soma_stage;
                 ++stage)
         {
-            process_neuron(ts, core, stage, first_neuron_processing_stage);
+            process_neuron(ts, core, stage, first_neuron_processing_stage,
+                    neuron_latencies);
         }
 
         // Finally send spikes for any neurons that fired
@@ -909,6 +911,8 @@ void sanafe::SpikingChip::process_neurons(Timestep &ts)
         {
             core.neuron_buffer.at(n.mapped_offset_within_core) =
                     PipelineResult{};
+            core.next_message_generation_delay +=
+                    neuron_latencies.at(n.mapped_offset_within_core);
             if (n.status == fired)
             {
                 pipeline_process_axon_out(ts, n);
@@ -1015,32 +1019,56 @@ void sanafe::SpikingChip::process_message(
         }
         result = process_unit(*unit, ts, n, con, result);
 
-        double &delay = receiving ?
-                core.axons_in.at(required_id(result.axon_id, "axon id"))
-                        .message->processing_delay :
-                core.next_message_generation_delay;
-        delay += result.latency.value_or(0.0);
+        const double latency = result.latency.value_or(0.0);
+        if (receiving) // Message processing delay
+        {
+            const size_t axon_id = required_id(result.axon_id, "axon id");
+            core.axons_in.at(axon_id).message->processing_delay += latency;
+        }
+        else // neuron processing delay
+        {
+            core.next_message_generation_delay += latency;
+        }
     }
 }
 
 void sanafe::SpikingChip::process_neuron(Timestep &ts, Core &core,
-        const size_t stage, const size_t first_neuron_processing_stage)
+        const size_t stage, const size_t first_neuron_processing_stage,
+        std::vector<double> &neuron_latencies)
 {
-    // Process all neurons at a given pipeline stage, e.g., process all soma
-    //  updates for the core
-    // TODO: in future it may be useful to batch process a set of mapped neurons
+    // Process all neurons at a given pipeline stage
+    const auto &barriers = core.pipeline_config.barriers;
+    // Pipeline barriers are buffers inserted between h/w units where
+    //  intermediate processing results are stored. Barriers break event-driven
+    //  chains by processing messages or neurons sequentially. These must be
+    //  modeled to accurately predict timings. Specifically, delays before
+    //  barriers only contribute to the first generated or received spike.
+    //  Only units after the *last* barrier contribute to delays for spike
+    //  message > 1.
+    const bool before_last_barrier = !barriers.empty() &&
+            (stage < static_cast<size_t>(*barriers.rbegin()));
     for (MappedNeuron &n : core.neurons)
     {
         PipelineUnit *unit = get_neuron_unit(stage, n);
         if ((stage > first_neuron_processing_stage) &&
                 (unit == get_neuron_unit(stage - 1UL, n)))
         {
-            continue; // Combined unit, already ran in the previous stage
+            continue; // Combined unit, already updated in the previous stage
         }
         PipelineResult &result =
                 core.neuron_buffer.at(n.mapped_offset_within_core);
         result = process_unit(*unit, ts, n, std::nullopt, result);
-        core.next_message_generation_delay += result.latency.value_or(0.0);
+        const double latency = result.latency.value_or(0.0);
+        if (before_last_barrier)
+        {
+            // Only contributes to the first spike message delay
+            core.next_message_generation_delay += latency;
+        }
+        else
+        {
+            // Track here and apply later to corresponding spike message
+            neuron_latencies.at(n.mapped_offset_within_core) += latency;
+        }
     }
 }
 

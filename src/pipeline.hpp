@@ -336,6 +336,7 @@ public:
 
 BufferPosition pipeline_parse_buffer_position_str(
         const std::string &buffer_pos_str, bool buffer_inside_unit);
+PipelineBarrier pipeline_parse_barrier_str(const std::string &barrier_str);
 }
 
 // Include these member function definition inline rather than in pipeline.cpp

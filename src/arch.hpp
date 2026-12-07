@@ -27,6 +27,7 @@
 #include <functional> // For std::reference_wrapper
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <unordered_map>
@@ -49,6 +50,21 @@ enum BufferPosition : uint8_t
     buffer_inside_soma_unit = 5U,
     buffer_before_axon_out_unit = 6U,
     buffer_positions = 7U,
+};
+
+// Barriers can be inserted into core pipelines, which temporarily buffer
+//  intermediate inputs/outputs. Unlike the time-step buffer they do not carry
+//  across time-steps, but force all messages or neurons to be processed before
+//  going to the next unit. By default, a pipeline has no additional barriers.
+enum PipelineBarrier : uint8_t
+{
+    barrier_before_synapse_unit = 0U,
+    barrier_after_synapse_unit = 1U,
+    barrier_before_dendrite_unit = 1U, // alias
+    barrier_after_dendrite_unit = 2U,
+    barrier_before_soma_unit = 2U, // alias
+    barrier_after_soma_unit = 3U,
+    barrier_before_axon_out_unit = 3U, // alias
 };
 
 struct ModelInfo
@@ -167,6 +183,7 @@ struct CorePipelineConfiguration
     BufferPosition buffer_position{buffer_before_soma_unit};
     size_t max_neurons_supported{default_max_neurons};
     bool log_energy{false};
+    std::set<PipelineBarrier> barriers{};
 };
 
 struct CoreAddress
@@ -192,7 +209,7 @@ struct CoreConfiguration
     PipelineUnitConfiguration &create_hardware_unit(std::string unit_name, const ModelInfo &model_details);
     AxonOutConfiguration &create_axon_out(std::string axon_name, const AxonOutPowerMetrics &power_metrics);
 
-    CoreConfiguration(std::string name, const CoreAddress &address, const CorePipelineConfiguration &pipeline);
+    CoreConfiguration(std::string name, const CoreAddress &address, CorePipelineConfiguration pipeline);
 };
 
 struct AxonInPowerMetrics

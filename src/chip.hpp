@@ -225,7 +225,7 @@ private:
     void forced_updates(const Timestep &ts);
     void receive_message(Message &m);
     static void process_message(Timestep &ts, Core &core, size_t stage, bool receiving);
-    static void process_neuron(Timestep &ts, Core &core, size_t stage, size_t first_neuron_processing_stage);
+    static void process_neuron(Timestep &ts, Core &core, size_t stage, size_t first_neuron_processing_stage, std::vector<double> &neuron_latencies);
     static void buffer_synapse_results(Core &core);
     static void axon_lookups(Core &core);
     static PipelineResult process_unit(PipelineUnit &unit, Timestep &ts, MappedNeuron &n, std::optional<MappedConnection *> con, const PipelineResult &input);

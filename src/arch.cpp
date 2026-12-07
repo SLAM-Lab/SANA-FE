@@ -75,8 +75,8 @@ sanafe::TileConfiguration::TileConfiguration(
 }
 
 sanafe::CoreConfiguration::CoreConfiguration(std::string name,
-        const CoreAddress &address, const CorePipelineConfiguration &pipeline)
-        : pipeline(pipeline)
+        const CoreAddress &address, CorePipelineConfiguration pipeline)
+        : pipeline(std::move(pipeline))
         , name(std::move(name))
         , address(address)
 {

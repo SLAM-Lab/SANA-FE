@@ -252,6 +252,13 @@ void sanafe::Core::map_neuron(
                 mapped_neuron.mapped_dendrite_hw_address;
     }
 
+    if ((pipeline_config.barriers.count(barrier_before_soma_unit) > 0UL) &&
+            (mapped_neuron.dendrite_hw == mapped_neuron.soma_hw))
+    {
+        throw std::invalid_argument("Error: Barrier can't be before the soma "
+                                    "when one unit implements both the "
+                                    "dendrite and soma");
+    }
     mapped_neuron.set_attributes(neuron_to_map.model_attributes);
 }
 
@@ -269,6 +276,13 @@ void sanafe::Core::map_connection(const Connection &con,
             (mapped_con.synapse_hw == post_neuron.dendrite_hw))
     {
         throw std::invalid_argument("Error: Buffer can't be before the "
+                                    "dendrite when one unit implements both "
+                                    "the synapse and dendrite");
+    }
+    if ((pipeline_config.barriers.count(barrier_before_dendrite_unit) > 0UL) &&
+            (mapped_con.synapse_hw == post_neuron.dendrite_hw))
+    {
+        throw std::invalid_argument("Error: Barrier can't be before the "
                                     "dendrite when one unit implements both "
                                     "the synapse and dendrite");
     }

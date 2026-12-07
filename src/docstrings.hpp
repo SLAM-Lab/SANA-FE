@@ -245,6 +245,7 @@ Args:
     parent_tile_id (int): ID of containing tile
     buffer_position (str, optional): Pipeline buffer location: "synapse", "dendrite", "soma" or "axon_out". Default is "soma".
     buffer_inside_unit (bool, optional): Whether buffer is inside processing unit. Default is False.
+    pipeline_barriers (list of str, optional): Pipeline barrier location(s): "before_synapse", "before_dendrite", "before_soma", "before_axon_out" (or "after_axon_in", "after_synapse", "after_dendrite", "after_soma"). Default is none.
     max_neurons_supported (int, optional): Maximum neurons per core. Default is None.
     log_energy (bool, optional): Enable core energy logging. Default is False.
     log_latency (bool, optional): Enable core latency logging. Default is False.

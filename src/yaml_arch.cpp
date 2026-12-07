@@ -379,6 +379,37 @@ sanafe::CorePipelineConfiguration sanafe::description_parse_core_pipeline_yaml(
             yaml_required_field<std::string>(
                     parser, attributes, "buffer_position"),
             buffer_inside_unit);
+
+    // Optional, either a single barrier or a list of barriers
+    const ryml::ConstNodeRef barriers_node =
+            attributes.find_child("pipeline_barriers");
+    if (!barriers_node.invalid())
+    {
+        const auto add_barrier = [&](const ryml::ConstNodeRef node) {
+            if (!node.has_val())
+            {
+                throw YamlDescriptionParsingError(
+                        "pipeline_barriers must be a name or list of names",
+                        parser, node);
+            }
+            std::string barrier_str;
+            node.load(&barrier_str);
+            pipeline_config.barriers.insert(
+                    pipeline_parse_barrier_str(barrier_str));
+        };
+        if (barriers_node.is_seq())
+        {
+            for (const auto &node : barriers_node.children())
+            {
+                add_barrier(node);
+            }
+        }
+        else
+        {
+            add_barrier(barriers_node);
+        }
+    }
+
     const int max_neurons_supported = yaml_required_field<int>(
             parser, attributes, "max_neurons_supported");
     if (max_neurons_supported <= 0)
