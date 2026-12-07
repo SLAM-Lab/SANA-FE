@@ -438,6 +438,22 @@ void sanafe::SpikingChip::map_connections(const SpikingNetwork &net)
     {
         for (const Neuron &src_neuron : group.neurons)
         {
+            if (!src_neuron.edges_out.empty())
+            {
+                // Calculate the number of connections to add; std::vector can
+                //  resize() itself, but it may be overly generous with how much
+                //  space it reserves (which adds up over all neurons)
+                const Connection &first = src_neuron.edges_out.front();
+                if (first.pre_neuron.neuron_offset.has_value())
+                {
+                    MappedNeuron &pre =
+                            mapped_neuron_groups.at(first.pre_neuron.group_name)
+                                    .at(first.pre_neuron.neuron_offset.value());
+                    pre.connections_out.reserve(pre.connections_out.size() +
+                            src_neuron.edges_out.size());
+                }
+            }
+
             for (const Connection &con : src_neuron.edges_out)
             {
                 TRACE2(CHIP, "Mapping %s.%zu->%s.%zu\n",

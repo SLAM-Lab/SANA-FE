@@ -260,6 +260,16 @@ sanafe::SpikingNetwork sanafe::load_net(const std::filesystem::path &path,
         net = yaml_parse_network_file(network_fp, arch);
     }
 
+    // Periodically clean up the connection vectors and reclaim reserved memory
+    //  that isn't used
+    for (auto &[group_name, group] : net.groups)
+    {
+        for (Neuron &neuron : group.neurons)
+        {
+            neuron.edges_out.shrink_to_fit();
+        }
+    }
+
     return net;
 }
 
