@@ -27,11 +27,15 @@ class InternedString
 {
 public:
     InternedString() = default;
+    // Implicit conversion from strings is intentional
+    // cppcheck-suppress noExplicitConstructor
     // NOLINTNEXTLINE(google-explicit-constructor)
     InternedString(const std::string &s)
             : str(intern(s))
     {
     }
+    // Implicit conversion from strings is intentional
+    // cppcheck-suppress noExplicitConstructor
     // NOLINTNEXTLINE(google-explicit-constructor)
     InternedString(const char *s)
             : str(intern(std::string(s)))
@@ -131,8 +135,8 @@ private:
     }
     static const std::string &empty_string()
     {
-        static const std::string empty;
-        return empty;
+        static const std::string value;
+        return value;
     }
 };
 

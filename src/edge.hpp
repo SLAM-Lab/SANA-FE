@@ -108,14 +108,15 @@ public:
         }
 
         // Check to see if the entry exists in another map, if so, share it
-        for (Entry &e : entries)
+        const auto shared = std::find_if(
+                entries.begin(), entries.end(), [&](const Entry &e) {
+                    return ((e.maps & map_bit) == 0U) && equal(e, fresh);
+                });
+        if (shared != entries.end())
         {
-            if (((e.maps & map_bit) == 0U) && equal(e, fresh))
-            {
-                e.maps |= map_bit;
-                destroy(fresh);
-                return;
-            }
+            shared->maps |= map_bit;
+            destroy(fresh);
+            return;
         }
         fresh.maps = map_bit;
         if (entries.capacity() == entries.size())
@@ -182,12 +183,10 @@ public:
 
     [[nodiscard]] size_t count(uint8_t map_bit) const
     {
-        size_t n = 0;
-        for (const Entry &e : entries)
-        {
-            n += ((e.maps & map_bit) != 0U) ? 1UL : 0UL;
-        }
-        return n;
+        return static_cast<size_t>(std::count_if(entries.begin(), entries.end(),
+                [map_bit](const Entry &e) {
+                    return (e.maps & map_bit) != 0U;
+                }));
     }
 
 private:

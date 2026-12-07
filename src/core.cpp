@@ -166,7 +166,7 @@ sanafe::PipelineUnit *sanafe::Core::get_hw(const std::string &hw_name,
     // Not found: collect the names of all units that implement the requested
     //  pipeline unit type(s) [synapse/dendrite/soma] for a useful error
     std::vector<std::string> hw_candidates;
-    for (auto &hw : pipeline_hw)
+    for (const auto &hw : pipeline_hw)
     {
         if (implements_requested(*hw, is_synapse, is_dendrite, is_soma))
         {
