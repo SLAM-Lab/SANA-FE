@@ -130,6 +130,15 @@ public:
     [[nodiscard]] std::string info() const noexcept;
 
 private:
+    // The most recent successful get_hw() lookup and its result
+    struct HwLookupCache
+    {
+        std::string name;
+        PipelineUnit *unit{nullptr};
+        bool is_synapse{false};
+        bool is_dendrite{false};
+        bool is_soma{false};
+    } last_hw_lookup;
     PipelineUnit *get_hw(const std::string &hw_name, bool is_synapse, bool is_dendrite, bool is_soma);
     PipelineUnit *get_synapse_hw(const std::string &synapse_hw_name);
     PipelineUnit *get_dendrite_hw(const std::string &dendrite_hw_name);

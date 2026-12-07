@@ -109,32 +109,72 @@ std::string sanafe::Core::print_hw_not_found(const std::string &hw_name,
     return error;
 }
 
+namespace
+{
+// Whether a unit implements every pipeline stage the lookup asks for
+bool implements_requested(const sanafe::PipelineUnit &hw,
+        const bool is_synapse, const bool is_dendrite, const bool is_soma)
+{
+    if (is_synapse && !hw.implements_synapse)
+    {
+        return false;
+    }
+    if (is_dendrite && !hw.implements_dendrite)
+    {
+        return false;
+    }
+    if (is_soma && !hw.implements_soma)
+    {
+        return false;
+    }
+    return true;
+}
+}
+
 sanafe::PipelineUnit *sanafe::Core::get_hw(const std::string &hw_name,
         const bool is_synapse, const bool is_dendrite, const bool is_soma)
 {
+    // This is called once per mapped connection, and consecutive lookups are
+    //  almost always for the same unit, so check the last answer first
+    const bool same_as_last_lookup = (last_hw_lookup.unit != nullptr) &&
+            (last_hw_lookup.is_synapse == is_synapse) &&
+            (last_hw_lookup.is_dendrite == is_dendrite) &&
+            (last_hw_lookup.is_soma == is_soma) &&
+            (last_hw_lookup.name == hw_name);
+    if (same_as_last_lookup)
+    {
+        return last_hw_lookup.unit;
+    }
+
     const bool choose_first_available_by_default = (hw_name.empty());
-
-    // Collect the names of all units that implement the requested pipieline
-    //  unit type(s) [synapse/dendrite/soma], so we can give a useful error if
-    //  the lookup fails
-    std::vector<std::string> hw_candidates;
-
     for (auto &hw : pipeline_hw)
     {
-        if ((is_synapse && !hw->implements_synapse) ||
-                (is_dendrite && !hw->implements_dendrite) ||
-                (is_soma && !hw->implements_soma))
+        if (!implements_requested(*hw, is_synapse, is_dendrite, is_soma))
         {
             // H/w does not support the required operations, skip
             continue;
         }
-        hw_candidates.push_back(hw->name);
         if (choose_first_available_by_default || (hw_name == hw->name))
         {
+            last_hw_lookup.unit = hw.get();
+            last_hw_lookup.name = hw_name;
+            last_hw_lookup.is_synapse = is_synapse;
+            last_hw_lookup.is_dendrite = is_dendrite;
+            last_hw_lookup.is_soma = is_soma;
             return hw.get();
         }
     }
 
+    // Not found: collect the names of all units that implement the requested
+    //  pipeline unit type(s) [synapse/dendrite/soma] for a useful error
+    std::vector<std::string> hw_candidates;
+    for (auto &hw : pipeline_hw)
+    {
+        if (implements_requested(*hw, is_synapse, is_dendrite, is_soma))
+        {
+            hw_candidates.push_back(hw->name);
+        }
+    }
     const std::string error = print_hw_not_found(
             hw_name, hw_candidates, is_synapse, is_dendrite, is_soma);
     INFO("Error: %s\n", error.c_str());
@@ -280,6 +320,7 @@ sanafe::PipelineUnit &sanafe::Core::create_pipeline_unit(
                 model_get_pipeline_unit(config.model_info.name));
     }
 
+    last_hw_lookup = HwLookupCache{}; // Units changed; invalidate
     auto &new_unit = pipeline_hw.back();
     // Forward relevant h/w attributes onto the new pipeline unit, e.g., whether
     //  to log energy/latency or force updates every time-step
