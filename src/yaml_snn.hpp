@@ -64,7 +64,7 @@ void yaml_create_mappings(ryml::NodeRef &node, std::vector<std::reference_wrappe
 c4::yml::NodeRef yaml_serialize_network(c4::yml::NodeRef root, const sanafe::SpikingNetwork &network, std::list<std::string> &strings);
 c4::yml::NodeRef yaml_serialize_neuron_group(c4::yml::NodeRef parent, const NeuronGroup &group, std::list<std::string> &strings);
 ryml::NodeRef yaml_serialize_neuron_run(ryml::NodeRef neurons_node, const std::tuple<size_t, size_t> &neuron_run,const NeuronGroup &group, std::list<std::string> &strings);
-c4::yml::NodeRef yaml_serialize_model_attributes(const std::map<std::string, ModelAttribute> &default_values, c4::yml::NodeRef parent, const std::map<std::string, ModelAttribute> &attributes);
+c4::yml::NodeRef yaml_serialize_model_attributes(const std::map<std::string, ModelAttribute> &default_values, c4::yml::NodeRef parent, const std::map<std::string, ModelAttribute> &attributes, std::list<std::string> &strings);
 
 std::string write_edge_format(const Connection &connection);
 

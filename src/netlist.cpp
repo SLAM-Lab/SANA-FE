@@ -8,6 +8,7 @@
 #include <fstream>
 #include <ios>
 #include <limits>
+#include <list>
 #include <map>
 #include <optional>
 #include <sstream>
@@ -884,7 +885,9 @@ std::string sanafe::netlist_nested_attributes_to_netlist(
     ryml::NodeRef root = tree.rootref(); // NOLINT(misc-include-cleaner)
     root.set_map(ryml::FLOW_SL); // NOLINT(misc-include-cleaner)
 
-    yaml_serialize_model_attributes(default_attributes, root, model_attributes);
+    std::list<std::string> strings{}; // Keys referenced by the tree
+    yaml_serialize_model_attributes(
+            default_attributes, root, model_attributes, strings);
     attribute_str = " " + ryml::emitrs_yaml<std::string>(tree);
 
     return attribute_str;

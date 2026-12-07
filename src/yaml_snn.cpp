@@ -1283,9 +1283,9 @@ ryml::NodeRef sanafe::yaml_serialize_network(ryml::NodeRef root,
                 // For now assume there are no default connection attributes
                 const std::map<std::string, ModelAttribute> default_attributes{};
                 yaml_serialize_model_attributes(default_attributes, edge_node,
-                        connection.attributes.synapse_map());
+                        connection.attributes.synapse_map(), strings);
                 yaml_serialize_model_attributes(default_attributes, edge_node,
-                        connection.attributes.dendrite_map());
+                        connection.attributes.dendrite_map(), strings);
             }
         }
     }
@@ -1309,7 +1309,7 @@ ryml::NodeRef sanafe::yaml_serialize_neuron_group(ryml::NodeRef parent,
     if (!group.default_neuron_config.model_attributes.empty())
     {
         yaml_serialize_model_attributes(no_default_attributes, attr_node,
-                group.default_neuron_config.model_attributes);
+                group.default_neuron_config.model_attributes, strings);
     }
     if (group.default_neuron_config.log_spikes.has_value())
     {
@@ -1398,7 +1398,7 @@ ryml::NodeRef sanafe::yaml_serialize_neuron_run(ryml::NodeRef neurons_node,
     {
         yaml_serialize_model_attributes(
                 group.default_neuron_config.model_attributes, neuron_node,
-                neuron.model_attributes);
+                neuron.model_attributes, strings);
     }
 
     return neuron_node;
@@ -1407,7 +1407,8 @@ ryml::NodeRef sanafe::yaml_serialize_neuron_run(ryml::NodeRef neurons_node,
 ryml::NodeRef sanafe::yaml_serialize_model_attributes(
         const std::map<std::string, sanafe::ModelAttribute> &default_values,
         ryml::NodeRef parent,
-        const std::map<std::string, sanafe::ModelAttribute> &attributes)
+        const std::map<std::string, sanafe::ModelAttribute> &attributes,
+        std::list<std::string> &cached_strings)
 {
     // Add all attributes to the parent node
     for (const auto &[key, attribute] : attributes)
@@ -1423,16 +1424,20 @@ ryml::NodeRef sanafe::yaml_serialize_model_attributes(
             continue;
         }
 
+        // Care must be taken here because RapidYAML stores pointers to strings
+        //  (we have to therefore keep the string objects alive). However,
+        //  attributes may be temporary maps (see EdgeAttributes::synapse_map)
+        //  and can be destroyed before the tree is finished. To mitigate this,
+        //  keys are cached here and stored during the lifetime of the tree
+        const std::string &saved_key = cached_strings.emplace_back(key);
         // If the parsed value does not have a default value or is different
-        //  from the default value, output it
+        //  from the default value, output it.
         const bool forward_to_all_hw = attribute.forward_to_synapse &&
                 attribute.forward_to_dendrite && attribute.forward_to_soma;
         if (forward_to_all_hw)
         {
-            // Its safe to reference into these strings; they will remain
-            //  valid over the duration of the save
             description_serialize_variant_value_to_yaml(
-                    parent[key.c_str()], attribute.value);
+                    parent[saved_key.c_str()], attribute.value, cached_strings);
         }
         else
         {
@@ -1441,21 +1446,24 @@ ryml::NodeRef sanafe::yaml_serialize_model_attributes(
                 ryml::NodeRef synapse_section = parent["synapse"];
                 synapse_section.set_map();
                 description_serialize_variant_value_to_yaml(
-                        synapse_section[key.c_str()], attribute.value);
+                        synapse_section[saved_key.c_str()], attribute.value,
+                        cached_strings);
             }
             if (attribute.forward_to_dendrite)
             {
                 ryml::NodeRef dendrite_section = parent["dendrite"];
                 dendrite_section.set_map();
                 description_serialize_variant_value_to_yaml(
-                        dendrite_section[key.c_str()], attribute.value);
+                        dendrite_section[saved_key.c_str()], attribute.value,
+                        cached_strings);
             }
             if (attribute.forward_to_soma)
             {
                 ryml::NodeRef soma_section = parent["soma"];
                 soma_section.set_map();
                 description_serialize_variant_value_to_yaml(
-                        soma_section[key.c_str()], attribute.value);
+                        soma_section[saved_key.c_str()], attribute.value,
+                        cached_strings);
             }
         }
     }
@@ -1466,10 +1474,11 @@ ryml::NodeRef sanafe::yaml_serialize_model_attributes(
 ryml::NodeRef sanafe::description_serialize_variant_value_to_yaml(
         ryml::NodeRef node,
         const std::variant<bool, int, double, std::string,
-                std::vector<sanafe::ModelAttribute>> &value)
+                std::vector<sanafe::ModelAttribute>> &value,
+        std::list<std::string> &strings)
 {
     std::visit(
-            [&node](auto &&arg) {
+            [&node, &strings](auto &&arg) {
                 using T = std::decay_t<decltype(arg)>;
 
                 if constexpr (std::is_same_v<T, int> ||
@@ -1493,17 +1502,18 @@ ryml::NodeRef sanafe::description_serialize_variant_value_to_yaml(
                         {
                             // Unnamed attribute - directly serialize its value
                             description_serialize_variant_value_to_yaml(
-                                    child, attribute.value);
+                                    child, attribute.value, strings);
                         }
                         else
                         {
                             // Named attribute - create a map with the name as
                             //  key
                             child.set_map(); // NOLINT(misc-include-cleaner)
-                            auto attribute_node =
-                                    child[attribute.name.value().c_str()];
+                            const std::string &name = strings.emplace_back(
+                                    attribute.name.value());
+                            auto attribute_node = child[name.c_str()];
                             description_serialize_variant_value_to_yaml(
-                                    attribute_node, attribute.value);
+                                    attribute_node, attribute.value, strings);
                         }
                     }
                 }

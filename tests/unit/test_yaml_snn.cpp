@@ -6,6 +6,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "arch.hpp"
 #include "network.hpp"
@@ -373,6 +374,47 @@ TEST(YamlSnnTest, SerializeNetworkToYaml)
     EXPECT_DOUBLE_EQ(input1.edges_out[1].attributes.synapse_map().at("weight"), 3.0);
 
     std::filesystem::remove(output_path); // Clean up the output file
+}
+
+TEST(YamlSnnTest, SerializeEdgeAttributeKeys)
+{
+    // Edge attribute keys must remain valid until the YAML tree is emitted
+    sanafe::SpikingNetwork net("test");
+    const sanafe::NeuronConfiguration config{};
+    sanafe::NeuronGroup &group = net.create_neuron_group("a", 3, config);
+    for (size_t dest = 1; dest < 3; ++dest)
+    {
+        sanafe::Neuron &src = group.neurons[0];
+        const size_t idx = src.connect_to_neuron(group.neurons[dest]);
+        sanafe::ModelAttribute weight;
+        weight.value = 1.5;
+        sanafe::ModelAttribute delay;
+        delay.value = 2;
+        src.edges_out[idx].attributes.set_synapse("weight", weight);
+        src.edges_out[idx].attributes.set_dendrite("delay", delay);
+        sanafe::ModelAttribute item = delay;
+        item.name = "inner";
+        sanafe::ModelAttribute list;
+        list.value = std::vector<sanafe::ModelAttribute>{item};
+        src.edges_out[idx].attributes.set_dendrite("list", list);
+    }
+
+    const std::filesystem::path output_path =
+            std::filesystem::temp_directory_path() / "sanafe_edge_keys.yaml";
+    std::filesystem::remove(output_path);
+    sanafe::yaml_write_network(output_path, net);
+    std::ifstream file(output_path);
+    const std::string contents{std::istreambuf_iterator<char>(file),
+            std::istreambuf_iterator<char>()};
+    std::filesystem::remove(output_path);
+
+    for (const char *edge : {"a.0 -> a.1", "a.0 -> a.2"})
+    {
+        EXPECT_NE(contents.find(std::string(edge) +
+                          ": {weight: 1.5,delay: 2,list: [{inner: 2}]}"),
+                std::string::npos)
+                << contents;
+    }
 }
 
 TEST(YamlSnnTest, ParseEdgeDescription_NoArrowThrows)
