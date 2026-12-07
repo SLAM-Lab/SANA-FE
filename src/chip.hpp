@@ -217,7 +217,7 @@ private:
     static void sim_create_neuron_axons(MappedNeuron &pre_neuron);
     static void sim_allocate_axon(MappedNeuron &pre_neuron, Core &post_core);
     static void sim_add_connection_to_axon(MappedConnection &con, Core &post_core);
-    static std::set<Core *> sim_get_post_synaptic_cores(const MappedNeuron &neuron);
+    static std::vector<Core *> sim_get_post_synaptic_cores(const MappedNeuron &neuron);
 
     // Essential time-step loop and pipeline modeling
     void process_neurons(Timestep &ts);

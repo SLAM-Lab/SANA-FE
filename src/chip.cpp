@@ -1704,19 +1704,24 @@ void sanafe::SpikingChip::sim_create_neuron_axons(MappedNeuron &pre_neuron)
             pre_neuron.parent_group_name.c_str(), pre_neuron.id);
 }
 
-std::set<sanafe::Core *> sanafe::SpikingChip::sim_get_post_synaptic_cores(
+std::vector<sanafe::Core *> sanafe::SpikingChip::sim_get_post_synaptic_cores(
         const MappedNeuron &neuron)
 {
     // Get the set of cores that this neuron broadcasts
     TRACE1(CHIP, "Counting connections for neuron nid:%zu\n", neuron.id);
-    std::set<Core *> cores_out;
+    std::vector<Core *> cores_out;
     for (const MappedConnection &curr_connection : neuron.connections_out)
     {
         const MappedNeuron &post_neuron = *(curr_connection.post_neuron);
-        cores_out.insert(post_neuron.core);
+        cores_out.push_back(post_neuron.core);
         TRACE1(CHIP, "Connected to dest core: %zu\n", post_neuron.core->id);
     }
 
+    // Sort cores by their unique IDs and maintain them in this order
+    std::sort(cores_out.begin(), cores_out.end(),
+            [](const Core *a, const Core *b) { return a->id < b->id; });
+    cores_out.erase(
+            std::unique(cores_out.begin(), cores_out.end()), cores_out.end());
     return cores_out;
 }
 
