@@ -11,6 +11,7 @@
 #include <charconv>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -247,13 +248,11 @@ void sanafe::SpikingChip::track_forced_updates()
     for (Core &core : cores())
     {
         core.forced_synapse_updates.clear();
-        for (MappedConnection *const con : core.connections_in)
-        {
-            if (con->synapse_hw->update_every_timestep)
-            {
-                core.forced_synapse_updates.push_back(con);
-            }
-        }
+        std::copy_if(core.connections_in.begin(), core.connections_in.end(),
+                std::back_inserter(core.forced_synapse_updates),
+                [](const MappedConnection *con) {
+                    return con->synapse_hw->update_every_timestep;
+                });
     }
 }
 
@@ -2052,8 +2051,9 @@ void sanafe::SpikingChip::sim_trace_record_potentials(
                 const double v = neuron.soma_hw->get_potential(
                         neuron.mapped_soma_hw_address);
                 const auto res = std::to_chars(number.data(),
-                        number.data() + number.size(), v,
-                        std::chars_format::general, 6);
+                        std::next(number.data(),
+                                static_cast<std::ptrdiff_t>(number.size())),
+                        v, std::chars_format::general, 6);
                 line.append(number.data(), res.ptr);
                 line.push_back(',');
                 potential_probe_count++;

@@ -1058,6 +1058,21 @@ void sanafe::TrueNorthModel::reset()
     }
 }
 
+namespace
+{
+bool check_for_spike(const double rate, const long int timestep)
+{
+    if (rate <= 0.0)
+    {
+        return false;
+    }
+    const auto expected_spikes = [rate](const long int t) {
+        return static_cast<long int>(std::floor(rate * static_cast<double>(t)));
+    };
+    return expected_spikes(timestep) > expected_spikes(timestep - 1L);
+}
+}
+
 sanafe::PipelineResult sanafe::InputModel::update(
         [[maybe_unused]] const size_t neuron_address,
         std::optional<double> current_in, const long int simulation_time)
@@ -1096,21 +1111,11 @@ sanafe::PipelineResult sanafe::InputModel::update(
         throw std::invalid_argument(
                 "Invalid input rate: " + std::to_string(rate));
     }
-    if (rate > 0.0)
+    if (check_for_spike(rate, simulation_time))
     {
-        // Spike whenever the expected spike count crosses an integer, which
-        //  gives exactly rate*t spikes rather than truncating 1/rate
-        const auto expected_spikes = [this](const long int t) {
-            return static_cast<long int>(
-                    std::floor(rate * static_cast<double>(t)));
-        };
-        if (expected_spikes(simulation_time) >
-                expected_spikes(simulation_time - 1L))
-        {
-            send_spike = true;
-            TRACE2(MODELS, "n:%zu randomly generating spikes (rate).\n",
-                    neuron_address);
-        }
+        send_spike = true;
+        TRACE2(MODELS, "n:%zu randomly generating spikes (rate).\n",
+                neuron_address);
     }
 
     const NeuronStatus status = send_spike ? fired : idle;
