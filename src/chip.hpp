@@ -188,6 +188,7 @@ private:
     void map_connections(const SpikingNetwork &net);
     static std::string get_synapse_hw_name(const SpikingNetwork &net, const Connection &con);
     void record_hw_in_use();
+    void track_forced_updates();
     void map_axons();
     void track_mapped_neurons();
     void track_mapped_tiles_and_cores() noexcept;

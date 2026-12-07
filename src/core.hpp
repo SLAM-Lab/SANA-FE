@@ -84,6 +84,9 @@ public:
     std::vector<AxonInModel> axons_in;
     std::vector<MappedNeuron> neurons;
     std::vector<MappedConnection *> connections_in;
+    // During mapping, we track which connections are forced to update so we
+    //  can efficiently process these every time-step
+    std::vector<MappedConnection *> forced_synapse_updates;
     std::vector<AxonOutModel> axons_out;
     // Pipeline results stored between stages. Results for spikes (before
     //  the dendrite reduces them) go in the message buffer, identified by

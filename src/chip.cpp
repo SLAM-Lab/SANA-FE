@@ -228,6 +228,22 @@ void sanafe::SpikingChip::load(const SpikingNetwork &net, const bool overwrite)
     map_neurons(net);
     map_connections(net);
     record_hw_in_use();
+    track_forced_updates();
+}
+
+void sanafe::SpikingChip::track_forced_updates()
+{
+    for (Core &core : cores())
+    {
+        core.forced_synapse_updates.clear();
+        for (MappedConnection *con : core.connections_in)
+        {
+            if (con->synapse_hw->update_every_timestep)
+            {
+                core.forced_synapse_updates.push_back(con);
+            }
+        }
+    }
 }
 
 void sanafe::SpikingChip::record_hw_in_use()
@@ -254,6 +270,7 @@ void sanafe::SpikingChip::clear_hw()
             core.axons_in.clear();
             core.axons_out.clear();
             core.connections_in.clear();
+            core.forced_synapse_updates.clear();
             core.neurons_mapped = 0UL;
 
             mapped_tiles = 0UL;
@@ -1287,7 +1304,7 @@ void sanafe::SpikingChip::forced_updates(const Timestep &ts)
     //  Note that energy is accounted for, but latency is not considered here.
     auto core_list = cores();
     parallel_for_each_core(core_list, [&](Core &core) {
-        for (MappedConnection *con_ptr : core.connections_in)
+        for (MappedConnection *con_ptr : core.forced_synapse_updates)
         {
             MappedConnection &con = *con_ptr;
             if (con.synapse_hw->update_every_timestep)
